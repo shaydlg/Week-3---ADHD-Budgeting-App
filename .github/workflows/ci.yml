@@ -1,6 +1,6 @@
 # CI: the automated conveyor belt. GitHub runs this on every push and pull
 # request. If any check fails, the run goes red -- your signal not to merge.
-# See ADR-0005 (CI/CD) and ADR-0010 (credit cards).
+# See ADR-0005 (CI/CD), ADR-0010 (credit cards), and ADR-0015 (security scans).
 
 name: CI
 
@@ -87,3 +87,45 @@ jobs:
       - name: Run the browser smoke test
         if: steps.guard.outputs.has_secrets == 'true'
         run: npm run test:e2e
+
+  # Security gate (PenTest finding F3 / ADR-0015). Two scanners, matching the
+  # Week 6 security blueprint: a dependency vulnerability scan and a secret scan.
+  # Both BLOCK the run on a real problem rather than just warning. Needs no repo
+  # secrets, so it runs from the first push.
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          # Full history so the secret scanner can inspect every commit.
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency scan - production (blocks on high/critical)
+        # Blocks the build if a dependency that SHIPS TO USERS has a known
+        # high/critical advisory. Production dependencies are currently clean.
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Dependency scan - dev tooling (informational)
+        # Dev/test tooling (vitest, vite, esbuild) has known advisories (finding
+        # F4). They do not ship to users, so this reports them without failing
+        # the build. Fixing F4 (upgrading the tooling) clears them.
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Secret scan (gitleaks)
+        # Scans the whole repo history for accidentally committed secrets (API
+        # keys, tokens). Fails the build if it finds one. Free for public repos.
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

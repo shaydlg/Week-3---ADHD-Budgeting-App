@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.prompt // empty' | grep -qiE 'login|password|auth|token|query|injection|xss|csrf|ssrf|secret|cookie|header|upload|depend|migration|rls|supabase|plaid' && printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[security] This change may be security-relevant. Load the owasp-secure-coding-bdd skill, follow its OWASP threat-modeling flow, and make sure each control ships a @security BDD scenario (via bdd-comprehensive-testing) wired into CI.\"}}' || true"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | grep -qiE 'actions\\.ts|middleware|proxy\\.ts|next\\.config|supabase/migrations|/login|/signup|/lib/supabase|auth' && printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[security] You edited a security-relevant file. Per owasp-secure-coding-bdd: name the control and add or update its @security BDD scenario in the shared feature index (bdd-comprehensive-testing) so the fix is tested in CI.\"}}' || true"
+          }
+        ]
+      }
+    ]
+  }
+}
