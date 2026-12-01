@@ -89,4 +89,55 @@ export default function ({ Given, When, Then }) {
       assert.deepEqual(missing, [], `next.config.ts is missing header(s): ${missing.join(", ")}`);
     }
   );
+
+  // ---- F5: every Plaid server action requires a logged-in user --------------
+  Given(/^the Plaid server actions module$/, (world) => {
+    world.plaidActions = readFileSync(
+      join("src", "app", "dashboard", "plaid-actions.ts"),
+      "utf8"
+    );
+  });
+
+  When(/^I inspect every exported action$/, (world) => {
+    const text = world.plaidActions;
+    const starts = [...text.matchAll(/export async function (\w+)\s*\(/g)]
+      .map((m) => ({ name: m[1], i: m.index }))
+      .sort((a, b) => a.i - b.i);
+    world.actionBodies = starts.map((s, idx) => ({
+      name: s.name,
+      body: text.slice(s.i, idx + 1 < starts.length ? starts[idx + 1].i : text.length),
+    }));
+  });
+
+  Then(/^each one verifies the logged-in user$/, (world) => {
+    assert.ok(world.actionBodies.length > 0, "no exported Plaid server actions found");
+    const offenders = world.actionBodies
+      .filter((a) => !/getUser/.test(a.body))
+      .map((a) => a.name);
+    assert.deepEqual(
+      offenders,
+      [],
+      `these exported Plaid actions do not check the logged-in user: ${offenders.join(", ")}`
+    );
+  });
+
+  // ---- F7: bill input is validated on the server ----------------------------
+  Given(/^the bill validation module$/, (world) => {
+    world.billRules = readFileSync(join("src", "lib", "bill-validation.ts"), "utf8");
+  });
+
+  When(/^I inspect its rules$/, (world) => {
+    // nothing to compute; the Then asserts over the module text
+  });
+
+  Then(/^it enforces an allowed-recurrence list and a maximum bill amount$/, (world) => {
+    for (const token of [
+      "ALLOWED_RECURRENCE",
+      "MAX_BILL_AMOUNT",
+      "isValidRecurrence",
+      "isAmountWithinCap",
+    ]) {
+      assert.ok(world.billRules.includes(token), `bill-validation.ts is missing: ${token}`);
+    }
+  });
 }

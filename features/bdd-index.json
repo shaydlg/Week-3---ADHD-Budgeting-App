@@ -1,5 +1,16 @@
 [
   {
+    "feature": "security/input-validation.feature",
+    "scenario": "The bill validator enforces a recurrence allow-list and an amount cap",
+    "domain": "security",
+    "audience": "authenticated-user",
+    "usecase": "bill-input-validation",
+    "category": "boundary",
+    "quality": "security",
+    "severity": "medium",
+    "status": "covered"
+  },
+  {
     "feature": "security/plaid-secrets.feature",
     "scenario": "The plaid_items table is accessed only through the server-only admin client",
     "domain": "security",
@@ -28,6 +39,17 @@
     "audience": "guest",
     "usecase": "security-headers-present",
     "category": "boundary",
+    "quality": "security",
+    "severity": "high",
+    "status": "covered"
+  },
+  {
+    "feature": "security/server-action-auth.feature",
+    "scenario": "Every exported Plaid server action checks the logged-in user",
+    "domain": "security",
+    "audience": "guest",
+    "usecase": "plaid-actions-require-auth",
+    "category": "permission",
     "quality": "security",
     "severity": "high",
     "status": "covered"
