@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Plaid } from "plaid";
 import { plaidClient } from "@/lib/plaid";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Step 1: ask Plaid for a short-lived "link token". The browser needs this to
 // open Plaid's secure bank-login window.
@@ -54,8 +55,12 @@ export async function connectBank(publicToken: string) {
     institutionName = inst.institution.name;
   }
 
-  // Save the connection (this row holds the secret access token).
-  const { data: itemRow, error: itemErr } = await supabase
+  // Save the connection (this row holds the secret access token). Use the
+  // server-only admin client so the token never becomes reachable by the browser
+  // role. The admin client bypasses Row Level Security, so we set user_id
+  // ourselves in the insert below. See ADR-0013 / finding F1.
+  const admin = createAdminClient();
+  const { data: itemRow, error: itemErr } = await admin
     .from("plaid_items")
     .insert({
       user_id: user.id,
@@ -114,9 +119,14 @@ export async function refreshTransactions() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: items } = await supabase
+  // Read the saved connections (and their secret tokens) with the server-only
+  // admin client, filtered to this user by hand because the admin client
+  // bypasses Row Level Security. See ADR-0013 / finding F1.
+  const admin = createAdminClient();
+  const { data: items } = await admin
     .from("plaid_items")
-    .select("id, access_token");
+    .select("id, access_token")
+    .eq("user_id", user.id);
 
   for (const item of items ?? []) {
     const { data: accounts } = await supabase
@@ -156,8 +166,11 @@ export async function disconnectAllBanks() {
     .delete()
     .eq("user_id", user.id)
     .eq("is_manual", false);
-  // Deleting the connection cascades to its linked accounts.
-  await supabase.from("plaid_items").delete().eq("user_id", user.id);
+  // Deleting the connection cascades to its linked accounts. Use the server-only
+  // admin client (the browser role no longer has access to plaid_items). Filter
+  // by user_id by hand because the admin client bypasses Row Level Security.
+  const admin = createAdminClient();
+  await admin.from("plaid_items").delete().eq("user_id", user.id);
 
   revalidatePath("/dashboard");
 }
