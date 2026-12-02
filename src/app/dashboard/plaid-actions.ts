@@ -103,6 +103,17 @@ export async function connectBank(publicToken: string) {
 // Plaid's pop-up. Handy for testing and demos. Only exposed when PLAID_ENV is
 // sandbox.
 export async function connectSandboxBank() {
+  // Guard first (PenTest finding F5): require a logged-in user and sandbox mode
+  // before calling Plaid at all. connectBank checks auth too, but doing it here
+  // means no Plaid request happens for an unauthenticated caller, and this
+  // demo-only shortcut can never run in production.
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  if (process.env.PLAID_ENV !== "sandbox") return;
+
   const sandboxRes = await plaidClient.sandbox.createPublicToken({
     institution_id: "ins_109508",
     initial_products: [Plaid.Products.Transactions],

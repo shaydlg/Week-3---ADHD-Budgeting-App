@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isValidBill } from "@/lib/budget";
+import { isAmountWithinCap, isValidRecurrence } from "@/lib/bill-validation";
 
 // These functions run on the SERVER. Each one checks who is logged in, then
 // changes the database. Row Level Security makes sure a person can only ever
@@ -25,7 +26,12 @@ export async function addBill(formData: FormData) {
   // Validating input server-side (not just in the form) keeps a bad amount from
   // ever reaching the database and throwing off "safe to spend." The rule lives
   // in isValidBill (src/lib/budget.ts) so it has one tested home.
-  if (!isValidBill({ name, amount, due_date })) return;
+  if (
+    !isValidBill({ name, amount, due_date }) ||
+    !isAmountWithinCap(amount) ||
+    !isValidRecurrence(recurrence)
+  )
+    return;
 
   await supabase.from("bills").insert({
     user_id: user.id,
@@ -80,7 +86,13 @@ export async function editBill(formData: FormData) {
   const amount = Number(formData.get("amount"));
   const due_date = String(formData.get("due_date") ?? "");
   const recurrence = String(formData.get("recurrence") ?? "none");
-  if (!id || !isValidBill({ name, amount, due_date })) return;
+  if (
+    !id ||
+    !isValidBill({ name, amount, due_date }) ||
+    !isAmountWithinCap(amount) ||
+    !isValidRecurrence(recurrence)
+  )
+    return;
 
   await supabase
     .from("bills")

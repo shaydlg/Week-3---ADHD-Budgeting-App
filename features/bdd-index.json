@@ -1,0 +1,57 @@
+[
+  {
+    "feature": "security/input-validation.feature",
+    "scenario": "The bill validator enforces a recurrence allow-list and an amount cap",
+    "domain": "security",
+    "audience": "authenticated-user",
+    "usecase": "bill-input-validation",
+    "category": "boundary",
+    "quality": "security",
+    "severity": "medium",
+    "status": "covered"
+  },
+  {
+    "feature": "security/plaid-secrets.feature",
+    "scenario": "The plaid_items table is accessed only through the server-only admin client",
+    "domain": "security",
+    "audience": "authenticated-user",
+    "usecase": "plaid-items-admin-only",
+    "category": "permission",
+    "quality": "security",
+    "severity": "critical",
+    "status": "covered"
+  },
+  {
+    "feature": "security/plaid-secrets.feature",
+    "scenario": "The service-role key never appears in client-reachable code",
+    "domain": "security",
+    "audience": "authenticated-user",
+    "usecase": "service-role-key-not-in-client",
+    "category": "permission",
+    "quality": "security",
+    "severity": "critical",
+    "status": "covered"
+  },
+  {
+    "feature": "security/response-headers.feature",
+    "scenario": "The app configures the five core security headers",
+    "domain": "security",
+    "audience": "guest",
+    "usecase": "security-headers-present",
+    "category": "boundary",
+    "quality": "security",
+    "severity": "high",
+    "status": "covered"
+  },
+  {
+    "feature": "security/server-action-auth.feature",
+    "scenario": "Every exported Plaid server action checks the logged-in user",
+    "domain": "security",
+    "audience": "guest",
+    "usecase": "plaid-actions-require-auth",
+    "category": "permission",
+    "quality": "security",
+    "severity": "high",
+    "status": "covered"
+  }
+]

@@ -1,0 +1,3 @@
+{
+  "audiences": ["guest", "authenticated-user"]
+}
