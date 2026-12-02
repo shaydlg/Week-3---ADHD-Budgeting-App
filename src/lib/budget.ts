@@ -28,21 +28,24 @@ export type TxnLike = {
   amount: number;
 };
 
-// Account types whose balance counts as money you could actually spend.
-const SPENDABLE_SUBTYPES = ["checking", "savings"];
+// Account subtypes whose balance counts as day-to-day spending money.
+// Checking only: savings, money-market, and cash-management balances are money
+// set aside, not everyday spending, so they are excluded (confirmed Week 5 QA;
+// see ADHD-Budgeting-App-MVP-Scope.md, "Safe-to-spend account scope").
+const SPENDABLE_SUBTYPES = ["checking"];
 
 /** Total of recent transaction amounts. */
 export function totalSpent(txns: TxnLike[]): number {
   return txns.reduce((sum, t) => sum + Number(t.amount), 0);
 }
 
-/** Money on hand: the combined balance of checking and savings accounts. */
+/** Money on hand: the combined balance of checking accounts. */
 export function spendableBalance(accounts: AccountLike[]): number {
   return (
     accounts
       // ADR-0010: a credit account's balance is debt, never spendable money.
       .filter((a) => a.account_type !== "credit")
-      // Of the cash accounts, count only checking and savings (migration 0004).
+      // Of the cash accounts, count only checking (Week 5 QA scope decision).
       .filter((a) => SPENDABLE_SUBTYPES.includes(a.account_subtype ?? ""))
       .reduce((sum, a) => sum + Number(a.balance ?? 0), 0)
   );
