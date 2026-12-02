@@ -18,8 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ADHD Budgeting App",
-  description: "The budgeting app that does the work for you.",
+  title: "Steadyspend",
+  description: "Spend easy. We'll keep it steady.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

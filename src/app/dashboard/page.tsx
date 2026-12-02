@@ -21,6 +21,7 @@ import ConnectBankButton from "./ConnectBankButton";
 import SubmitButton from "./SubmitButton";
 import SignOutButton from "@/components/SignOutButton";
 import IdleTimeout from "@/components/IdleTimeout";
+import Logo from "@/components/Logo";
 import { UI } from "./uiStyles";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
@@ -127,15 +128,20 @@ export default async function DashboardPage() {
       {/* Signs the user out after 5 minutes of inactivity (see ADR-0009). */}
       <IdleTimeout timeoutMs={5 * 60 * 1000} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3, py: 6 }}>
+        {/* Brand bar: the Steadyspend logo and the sign-out control. */}
         <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+          <Logo />
+          <SignOutButton />
+        </Stack>
+        {/* Page title and who is signed in. */}
+        <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
             Your money
           </Typography>
-          <SignOutButton />
-        </Stack>
-        <Typography variant="body2" sx={{ mt: -2, color: "text.secondary" }}>
-          Signed in as {user.email}
-        </Typography>
+          <Typography variant="body2" sx={{ mt: 0.5, color: "text.secondary" }}>
+            Signed in as {user.email}
+          </Typography>
+        </Box>
 
         {/* SAFE TO SPEND: the hero of the dashboard. A defined teal panel lifts
             the one number that matters above the neutral sections below. */}
