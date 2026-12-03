@@ -15,6 +15,7 @@
 // text and UI edges), and we keep a strong, visible focus ring for keyboard use.
 
 import { createTheme } from "@mui/material/styles";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 
 // ---------------------------------------------------------------------------
 // 1. COLOR TOKENS
@@ -133,6 +134,29 @@ const theme = createTheme({
       styleOverrides: {
         root: { fontWeight: 600 },
       },
+    },
+    // Form fields and a select's closed box share the rows' 8px radius.
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { borderRadius: 8 },
+      },
+    },
+    // Dropdown menu: 8px radius to match, plus 8px padding so the hover
+    // highlight keeps a margin from the menu's edges, and gently rounded items.
+    MuiMenu: {
+      styleOverrides: {
+        paper: { borderRadius: 8 },
+        list: { padding: 8 },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: { borderRadius: 4 },
+      },
+    },
+    // Use the same outline chevron as the rows, not MUI's filled triangle.
+    MuiSelect: {
+      defaultProps: { IconComponent: ExpandMoreIcon },
     },
     MuiLink: {
       defaultProps: { underline: "hover" },

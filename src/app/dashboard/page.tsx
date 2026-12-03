@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -17,6 +15,8 @@ import {
 import AddBillForm from "./AddBillForm";
 import BillItem from "./BillItem";
 import AccountRow from "./AccountRow";
+import DashboardSection from "./DashboardSection";
+import RefreshButton from "./RefreshButton";
 import ConnectBankButton from "./ConnectBankButton";
 import SubmitButton from "./SubmitButton";
 import SignOutButton from "@/components/SignOutButton";
@@ -30,7 +30,6 @@ import Typography from "@mui/material/Typography";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Button from "@mui/material/Button";
-import Divider from "@mui/material/Divider";
 
 type Account = {
   id: string;
@@ -58,38 +57,6 @@ type Bill = {
 
 function money(n: number) {
   return `$${n.toFixed(2)}`;
-}
-
-// Every section is an open card with a title and a one-glance summary on the
-// right. Sections stay open (no collapsing) so the layout is predictable and
-// nothing important is hidden behind an extra tap (COGA: consistent layout,
-// do not rely on memory). Disclosure happens one level down, on each row.
-function Section({
-  title,
-  meta,
-  children,
-}: {
-  title: string;
-  meta: string;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      component="section"
-      sx={{ border: 1, borderColor: "divider", borderRadius: "12px", p: 2.5 }}
-    >
-      <Stack
-        direction="row"
-        sx={{ justifyContent: "space-between", alignItems: "center", mb: 1.75 }}
-      >
-        <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
-          {title}
-        </Typography>
-        <Typography sx={{ color: "text.secondary" }}>{meta}</Typography>
-      </Stack>
-      {children}
-    </Box>
-  );
 }
 
 export default async function DashboardPage() {
@@ -179,103 +146,110 @@ export default async function DashboardPage() {
         </Card>
 
         {/* ACCOUNTS (shown before bills, the standard bank-app order) */}
-        <Section
+        <DashboardSection
           title="Accounts"
-          meta={
-            accounts.length > 0
-              ? `${accounts.length} account${accounts.length === 1 ? "" : "s"}`
-              : "none connected"
-          }
-        >
-          <Stack spacing={1}>
-            {accounts.length === 0 ? (
+          subline={accounts.length > 0 ? `${accounts.length} total` : "none connected"}
+          previewCount={1}
+          empty={
+            accounts.length === 0 ? (
               <Typography color="text.secondary">
                 No bank connected yet. Connect one to track spending automatically.
               </Typography>
-            ) : (
-              accounts.map((a) => <AccountRow key={a.id} account={a} />)
-            )}
-            <ConnectBankButton />
-            {process.env.PLAID_ENV === "sandbox" && (
-              <form action={connectSandboxBank}>
-                <Button type="submit" size="small" variant="text">
-                  Or load a sandbox test bank
-                </Button>
-              </form>
-            )}
-            {accounts.length > 0 && (
-              <form action={disconnectAllBanks}>
-                <SubmitButton
-                  size="small"
-                  variant="text"
-                  color="error"
-                  confirm="Disconnect all banks and delete imported transactions? Bills and anything you added by hand will stay."
-                >
-                  Disconnect all banks
-                </SubmitButton>
-              </form>
-            )}
-          </Stack>
-        </Section>
-
-        {/* RECENT SPENDING */}
-        <Section title="Recent spending" meta={txns.length > 0 ? money(totalSpent) : "none yet"}>
-          <Stack spacing={2}>
-            <form action={refreshTransactions}>
-              <SubmitButton size="small" pendingLabel="Refreshing...">
-                Refresh
-              </SubmitButton>
-            </form>
-            {txns.length === 0 ? (
-              <Typography color="text.secondary">
-                No transactions yet. Connect a bank, then press Refresh.
-              </Typography>
-            ) : (
-              <Stack>
-                {/* Dividers are interleaved by hand rather than via Stack's
-                    `divider` prop: in this MUI build that prop renders an
-                    undefined element and crashes the page once there are
-                    transactions to show. */}
-                {txns.map((t, i) => (
-                  <Fragment key={t.id}>
-                    {i > 0 && <Divider />}
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.2 }}>
-                      <Typography
-                        variant="caption"
-                        sx={{ minWidth: 76, flexShrink: 0, color: "text.secondary" }}
-                      >
-                        {t.date}
-                      </Typography>
-                      <Typography color="text.secondary" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
-                        {t.description ?? "Transaction"}
-                      </Typography>
-                      <Typography sx={{ fontWeight: 600, flexShrink: 0 }}>
-                        {money(Number(t.amount))}
-                      </Typography>
-                    </Box>
-                  </Fragment>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </Section>
-
-        {/* BILLS */}
-        <Section
-          title="Bills"
-          meta={
-            upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"
+            ) : undefined
+          }
+          footer={
+            <>
+              <ConnectBankButton />
+              {process.env.PLAID_ENV === "sandbox" && (
+                <form action={connectSandboxBank}>
+                  <Button type="submit" size="small" variant="text">
+                    Or load a sandbox test bank
+                  </Button>
+                </form>
+              )}
+              {accounts.length > 0 && (
+                <form action={disconnectAllBanks}>
+                  <SubmitButton
+                    size="small"
+                    variant="text"
+                    color="error"
+                    confirm="Disconnect all banks and delete imported transactions? Bills and anything you added by hand will stay."
+                  >
+                    Disconnect all banks
+                  </SubmitButton>
+                </form>
+              )}
+            </>
           }
         >
-          <Stack spacing={1}>
-            {bills.length === 0 ? (
+          {accounts.map((a) => (
+            <AccountRow key={a.id} account={a} />
+          ))}
+        </DashboardSection>
+
+        {/* RECENT SPENDING */}
+        <DashboardSection
+          title="Recent spending"
+          subline={txns.length > 0 ? money(totalSpent) : "none yet"}
+          headerAction={
+            <form action={refreshTransactions}>
+              <RefreshButton />
+            </form>
+          }
+          previewCount={3}
+          gap={0}
+          empty={
+            txns.length === 0 ? (
+              <Typography color="text.secondary">
+                No transactions yet. Connect a bank, then refresh.
+              </Typography>
+            ) : undefined
+          }
+        >
+          {txns.map((t, i) => (
+            <Box
+              key={t.id}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+                py: 1.2,
+                borderTop: i > 0 ? 1 : 0,
+                borderColor: "divider",
+              }}
+            >
+              <Typography
+                variant="caption"
+                sx={{ minWidth: 76, flexShrink: 0, color: "text.secondary" }}
+              >
+                {t.date}
+              </Typography>
+              <Typography color="text.secondary" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
+                {t.description ?? "Transaction"}
+              </Typography>
+              <Typography sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {money(Number(t.amount))}
+              </Typography>
+            </Box>
+          ))}
+        </DashboardSection>
+
+        {/* BILLS */}
+        <DashboardSection
+          title="Bills"
+          subline={upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"}
+          previewCount={2}
+          empty={
+            bills.length === 0 ? (
               <Typography color="text.secondary">No bills yet. Add one below.</Typography>
-            ) : (
-              bills.map((bill) => <BillItem key={bill.id} bill={bill} />)
-            )}
-            <AddBillForm />
-          </Stack>
-        </Section>
+            ) : undefined
+          }
+          footer={<AddBillForm />}
+        >
+          {bills.map((bill) => (
+            <BillItem key={bill.id} bill={bill} />
+          ))}
+        </DashboardSection>
       </Box>
     </Container>
   );

@@ -15,6 +15,7 @@ export const UI = {
   tertiaryLine: "#cfd2cf", // neutral border on tertiary buttons
   heroBg: "#e8f4f7", // the safe-to-spend panel fill
   heroBorder: "#8fc9d4",
+  sectionBg: "#fcfcfb", // section cards: almost white, one step off pure white
 } as const;
 
 // A clickable row. The whole surface toggles its detail drawer on click (a
