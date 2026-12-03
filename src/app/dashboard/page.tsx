@@ -82,7 +82,12 @@ export default async function DashboardPage() {
 
   const accounts = (accountsData ?? []) as Account[];
   const txns = (txnData ?? []) as Txn[];
-  const bills = (billsData ?? []) as Bill[];
+  // Unpaid bills first, then paid, keeping each group in due-date order (the DB
+  // already sorts by due_date). This keeps still-to-pay bills in the preview so
+  // the ones that need action are never hidden behind "Show all".
+  const bills = ((billsData ?? []) as Bill[])
+    .slice()
+    .sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid"));
   // Budget math now lives in src/lib/budget.ts so it can be unit-tested.
   const totalSpent = calcTotalSpent(txns);
   const spendable = calcSpendable(accounts);
