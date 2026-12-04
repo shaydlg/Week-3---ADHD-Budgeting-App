@@ -10,9 +10,23 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Collapse from "@mui/material/Collapse";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import SubmitButton from "./SubmitButton";
+import {
+  rowSx,
+  tertiaryBtnSx,
+  tertiaryDangerBtnSx,
+  outlineChipSx,
+  factsGridSx,
+  UI,
+} from "./uiStyles";
 
 type Bill = {
   id: string;
@@ -30,7 +44,9 @@ function money(n: number) {
 export default function BillItem({ bill }: { bill: Bill }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const [recurrence, setRecurrence] = useState(bill.recurrence);
+  const isPaid = bill.status === "paid";
 
   async function handleSave(formData: FormData) {
     await editBill(formData);
@@ -38,6 +54,7 @@ export default function BillItem({ bill }: { bill: Bill }) {
     router.refresh();
   }
 
+  // The edit form replaces the row entirely, so it has no expand/collapse.
   if (editing) {
     return (
       <Card variant="outlined">
@@ -95,60 +112,127 @@ export default function BillItem({ bill }: { bill: Bill }) {
     );
   }
 
+  // Clicking anywhere on the row (except a real control) toggles the drawer.
+  function onRowClick(e: React.MouseEvent) {
+    if ((e.target as HTMLElement).closest("button, a, input")) return;
+    setOpen((o) => !o);
+  }
+
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.5}
-          sx={{
-            justifyContent: "space-between",
-            alignItems: { xs: "flex-start", sm: "center" },
-          }}
-        >
-          <Box>
+    <Box sx={rowSx} onClick={onRowClick}>
+      <Stack
+        direction="row"
+        spacing={1.5}
+        sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Typography sx={{ fontWeight: 600 }}>{bill.name}</Typography>
-            <Typography variant="body2">
-              <Box component="span" sx={{ color: "text.secondary" }}>
-                {money(Number(bill.amount))}
-              </Box>
-              <Box component="span" sx={{ color: "#707070" }}>
-                {" · due "}
-                {bill.due_date}
-                {bill.recurrence !== "none" ? ` · ${bill.recurrence}` : ""}
-              </Box>
+            {isPaid ? (
+              <Chip label="paid" size="small" color="success" icon={<CheckCircleIcon />} sx={{ fontWeight: 500 }} />
+            ) : (
+              <Chip label="pending" size="small" variant="outlined" sx={outlineChipSx} />
+            )}
+          </Stack>
+          <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
+            <Box component="span" sx={{ fontWeight: 600 }}>
+              {money(Number(bill.amount))}
+            </Box>
+            {" · due "}
+            {bill.due_date}
+            {bill.recurrence !== "none" ? ` · ${bill.recurrence}` : ""}
+          </Typography>
+        </Box>
+
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+          {!isPaid && (
+            <Box component="form" action={markBillPaid}>
+              <input type="hidden" name="id" value={bill.id} />
+              <Button
+                type="submit"
+                variant="contained"
+                size="small"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Mark paid
+              </Button>
+            </Box>
+          )}
+          <IconButton
+            size="small"
+            aria-label={open ? "Hide bill details" : "Show bill details"}
+            aria-expanded={open}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen((o) => !o);
+            }}
+            sx={{
+              color: "text.secondary",
+              transition: "transform .2s ease",
+              transform: open ? "rotate(180deg)" : "none",
+            }}
+          >
+            <ExpandMoreIcon />
+          </IconButton>
+        </Stack>
+      </Stack>
+
+      <Collapse in={open} unmountOnExit>
+        <Box sx={{ mt: 1.75, pt: 1.75, borderTop: `1px solid ${UI.rowLine}` }}>
+          <Box sx={factsGridSx}>
+            {!isPaid && (
+              <>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  Reserved from safe to spend
+                </Typography>
+                <Typography variant="body2" sx={{ textAlign: "right" }}>
+                  {money(Number(bill.amount))}
+                </Typography>
+              </>
+            )}
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              Repeats
+            </Typography>
+            <Typography variant="body2" sx={{ textAlign: "right" }}>
+              {bill.recurrence === "none" ? "One time" : bill.recurrence}
+            </Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              Status
+            </Typography>
+            <Typography variant="body2" sx={{ textAlign: "right" }}>
+              {bill.status}
             </Typography>
           </Box>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <Chip
-              label={bill.status}
+
+          <Stack direction="row" spacing={1} sx={{ mt: 1.75, pt: 1.5, borderTop: `1px solid ${UI.rowLine}` }}>
+            <Button
+              variant="outlined"
               size="small"
-              color={bill.status === "paid" ? "success" : "default"}
-            />
-            {bill.status !== "paid" && (
-              <form action={markBillPaid}>
-                <input type="hidden" name="id" value={bill.id} />
-                <Button type="submit" size="small">
-                  Mark paid
-                </Button>
-              </form>
-            )}
-            <Button size="small" onClick={() => setEditing(true)}>
+              startIcon={<EditOutlinedIcon />}
+              sx={tertiaryBtnSx}
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditing(true);
+              }}
+            >
               Edit
             </Button>
-            <form action={deleteBill}>
+            <Box component="form" action={deleteBill}>
               <input type="hidden" name="id" value={bill.id} />
               <SubmitButton
+                variant="outlined"
                 size="small"
-                color="error"
+                startIcon={<DeleteOutlineIcon />}
+                sx={tertiaryDangerBtnSx}
                 confirm={`Delete "${bill.name}"?`}
+                onClick={(e) => e.stopPropagation()}
               >
                 Delete
               </SubmitButton>
-            </form>
+            </Box>
           </Stack>
-        </Stack>
-      </CardContent>
-    </Card>
+        </Box>
+      </Collapse>
+    </Box>
   );
 }

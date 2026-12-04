@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -12,14 +11,18 @@ import {
   refreshTransactions,
   connectSandboxBank,
   disconnectAllBanks,
-  removeLinkedAccount,
 } from "./plaid-actions";
 import AddBillForm from "./AddBillForm";
 import BillItem from "./BillItem";
+import AccountRow from "./AccountRow";
+import DashboardSection from "./DashboardSection";
+import RefreshButton from "./RefreshButton";
 import ConnectBankButton from "./ConnectBankButton";
 import SubmitButton from "./SubmitButton";
 import SignOutButton from "@/components/SignOutButton";
 import IdleTimeout from "@/components/IdleTimeout";
+import Logo from "@/components/Logo";
+import { UI } from "./uiStyles";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -27,11 +30,6 @@ import Typography from "@mui/material/Typography";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Button from "@mui/material/Button";
-import Divider from "@mui/material/Divider";
-import Accordion from "@mui/material/Accordion";
-import AccordionSummary from "@mui/material/AccordionSummary";
-import AccordionDetails from "@mui/material/AccordionDetails";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 
 type Account = {
   id: string;
@@ -61,19 +59,6 @@ function money(n: number) {
   return `$${n.toFixed(2)}`;
 }
 
-// Shared look for every collapsible section: matching corners, and the header
-// title, stat, and caret aligned on one centered line.
-const accordionSx = {
-  border: 1,
-  borderColor: "divider",
-  borderRadius: 1,
-  overflow: "hidden",
-  "&:before": { display: "none" },
-  "&:first-of-type": { borderRadius: 1 },
-  "&:last-of-type": { borderRadius: 1 },
-  "& .MuiAccordionSummary-content": { alignItems: "center", my: 1.5 },
-};
-
 export default async function DashboardPage() {
   const supabase = await createClient();
   const {
@@ -97,7 +82,12 @@ export default async function DashboardPage() {
 
   const accounts = (accountsData ?? []) as Account[];
   const txns = (txnData ?? []) as Txn[];
-  const bills = (billsData ?? []) as Bill[];
+  // Unpaid bills first, then paid, keeping each group in due-date order (the DB
+  // already sorts by due_date). This keeps still-to-pay bills in the preview so
+  // the ones that need action are never hidden behind "Show all".
+  const bills = ((billsData ?? []) as Bill[])
+    .slice()
+    .sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid"));
   // Budget math now lives in src/lib/budget.ts so it can be unit-tested.
   const totalSpent = calcTotalSpent(txns);
   const spendable = calcSpendable(accounts);
@@ -110,92 +100,70 @@ export default async function DashboardPage() {
       {/* Signs the user out after 5 minutes of inactivity (see ADR-0009). */}
       <IdleTimeout timeoutMs={5 * 60 * 1000} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3, py: 6 }}>
+        {/* Brand bar: the Steadyspend logo and the sign-out control. */}
         <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+          <Logo />
+          <SignOutButton />
+        </Stack>
+        {/* Page title and who is signed in. */}
+        <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
             Your money
           </Typography>
-          <SignOutButton />
-        </Stack>
-        <Typography variant="body2" sx={{ mt: -2, color: "#707070" }}>
-          Signed in as {user.email}
-        </Typography>
+          <Typography variant="body2" sx={{ mt: 0.5, color: "text.secondary" }}>
+            Signed in as {user.email}
+          </Typography>
+        </Box>
 
-        {/* SAFE TO SPEND (always visible) */}
-        <Card variant="outlined">
-          <CardContent>
-            <Typography variant="overline" sx={{ color: "#707070" }}>
+        {/* SAFE TO SPEND: the hero of the dashboard. A defined teal panel lifts
+            the one number that matters above the neutral sections below. */}
+        <Card
+          elevation={0}
+          sx={{
+            bgcolor: UI.heroBg,
+            border: `1.5px solid ${UI.heroBorder}`,
+            borderRadius: "12px",
+          }}
+        >
+          <CardContent sx={{ py: { xs: 3, sm: 3.5 }, px: { xs: 3, sm: 3 } }}>
+            <Typography variant="overline" sx={{ color: "primary.dark", display: "block" }}>
               Safe to spend
             </Typography>
             <Typography
               variant="h3"
               sx={{
-                fontWeight: 700,
+                my: 0.5,
                 color: safeToSpend >= 0 ? "primary.main" : "warning.main",
               }}
             >
               {money(safeToSpend)}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {money(spendable)} in checking and savings, minus{" "}
-              {money(upcomingBillsTotal)} in upcoming bills.
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {money(spendable)} in checking &minus; {money(upcomingBillsTotal)} in bills
             </Typography>
+            {safeToSpend < 0 && (
+              <Typography variant="body2" sx={{ color: "warning.main", mt: 1.5, fontWeight: 600 }}>
+                Things are a little tight right now. That happens, and you can pick
+                it back up anytime.
+              </Typography>
+            )}
           </CardContent>
         </Card>
 
-        {/* ACCOUNTS */}
-        <Accordion defaultExpanded={false} disableGutters elevation={0} sx={accordionSx}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="h6" sx={{ fontWeight: 600, flexGrow: 1 }}>
-              Accounts
-            </Typography>
-            <Typography color="#707070" sx={{ mr: 2 }}>
-              {accounts.length > 0 ? `${accounts.length} accounts` : "none connected"}
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {accounts.length === 0 ? (
-                <Typography color="text.secondary">
-                  No bank connected yet. Connect one to track spending automatically.
-                </Typography>
-              ) : (
-                <Stack spacing={1}>
-                  {accounts.map((a) => (
-                    <Card key={a.id} variant="outlined">
-                      <CardContent>
-                        <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "center" }}>
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography sx={{ fontWeight: 600 }} noWrap>
-                              {a.bank_name}
-                              {a.account_name ? ` · ${a.account_name}` : ""}
-                            </Typography>
-                            {a.account_subtype && (
-                              <Typography variant="caption" sx={{ color: "#707070" }}>
-                                {a.account_subtype}
-                              </Typography>
-                            )}
-                          </Box>
-                          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
-                            <Typography sx={{ fontWeight: 600 }}>
-                              {a.balance != null ? money(Number(a.balance)) : "—"}
-                            </Typography>
-                            <form action={removeLinkedAccount}>
-                              <input type="hidden" name="id" value={a.id} />
-                              <SubmitButton
-                                size="small"
-                                color="error"
-                                confirm="Remove this account and its imported transactions?"
-                              >
-                                Remove
-                              </SubmitButton>
-                            </form>
-                          </Stack>
-                        </Stack>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </Stack>
-              )}
+        {/* ACCOUNTS (shown before bills, the standard bank-app order) */}
+        <DashboardSection
+          title="Accounts"
+          subline={accounts.length > 0 ? `${accounts.length} total` : "none connected"}
+          previewCount={1}
+          empty={
+            accounts.length === 0 ? (
+              <Typography color="text.secondary">
+                No bank connected yet. Connect one to track spending automatically.
+              </Typography>
+            ) : undefined
+          }
+          footer={
+            <>
               <ConnectBankButton />
               {process.env.PLAID_ENV === "sandbox" && (
                 <form action={connectSandboxBank}>
@@ -216,97 +184,77 @@ export default async function DashboardPage() {
                   </SubmitButton>
                 </form>
               )}
-            </Box>
-          </AccordionDetails>
-        </Accordion>
+            </>
+          }
+        >
+          {accounts.map((a) => (
+            <AccountRow key={a.id} account={a} />
+          ))}
+        </DashboardSection>
 
-        {/* SPENDING */}
-        <Accordion defaultExpanded={false} disableGutters elevation={0} sx={accordionSx}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="h6" sx={{ fontWeight: 600, flexGrow: 1 }}>
-              Recent spending
-            </Typography>
-            <Typography color="#707070" sx={{ mr: 2 }}>
-              {txns.length > 0 ? money(totalSpent) : "none yet"}
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <form action={refreshTransactions}>
-                <SubmitButton size="small" pendingLabel="Refreshing...">
-                  Refresh
-                </SubmitButton>
-              </form>
-              {txns.length === 0 ? (
-                <Typography color="text.secondary">
-                  No transactions yet. Connect a bank, then press Refresh.
-                </Typography>
-              ) : (
-                <Stack>
-                  {/* Dividers are interleaved by hand rather than via Stack's
-                      `divider` prop: in this MUI build that prop renders an
-                      undefined element and crashes the page once there are
-                      transactions to show. */}
-                  {txns.map((t, i) => (
-                    <Fragment key={t.id}>
-                      {i > 0 && <Divider />}
-                      <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.2 }}
-                      >
-                        <Typography
-                          variant="caption"
-                          sx={{ minWidth: 76, flexShrink: 0, color: "#707070" }}
-                        >
-                          {t.date}
-                        </Typography>
-                        <Typography
-                          color="text.secondary"
-                          sx={{ flexGrow: 1, minWidth: 0 }}
-                          noWrap
-                        >
-                          {t.description ?? "Transaction"}
-                        </Typography>
-                        <Typography sx={{ fontWeight: 600, flexShrink: 0 }}>
-                          {money(Number(t.amount))}
-                        </Typography>
-                      </Box>
-                    </Fragment>
-                  ))}
-                </Stack>
-              )}
+        {/* RECENT SPENDING */}
+        <DashboardSection
+          title="Recent spending"
+          subline={txns.length > 0 ? money(totalSpent) : "none yet"}
+          headerAction={
+            <form action={refreshTransactions}>
+              <RefreshButton />
+            </form>
+          }
+          previewCount={3}
+          gap={0}
+          empty={
+            txns.length === 0 ? (
+              <Typography color="text.secondary">
+                No transactions yet. Connect a bank, then refresh.
+              </Typography>
+            ) : undefined
+          }
+        >
+          {txns.map((t, i) => (
+            <Box
+              key={t.id}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+                py: 1.2,
+                borderTop: i > 0 ? 1 : 0,
+                borderColor: "divider",
+              }}
+            >
+              <Typography
+                variant="caption"
+                sx={{ minWidth: 76, flexShrink: 0, color: "text.secondary" }}
+              >
+                {t.date}
+              </Typography>
+              <Typography color="text.secondary" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
+                {t.description ?? "Transaction"}
+              </Typography>
+              <Typography sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {money(Number(t.amount))}
+              </Typography>
             </Box>
-          </AccordionDetails>
-        </Accordion>
+          ))}
+        </DashboardSection>
 
         {/* BILLS */}
-        <Accordion defaultExpanded={false} disableGutters elevation={0} sx={accordionSx}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="h6" sx={{ fontWeight: 600, flexGrow: 1 }}>
-              Bills
-            </Typography>
-            <Typography color="#707070" sx={{ mr: 2 }}>
-              {upcomingBills.length > 0
-                ? `${upcomingBills.length} upcoming`
-                : "none upcoming"}
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {bills.length === 0 ? (
-                <Typography color="text.secondary">
-                  No bills yet. Add one below.
-                </Typography>
-              ) : (
-                <Stack spacing={2}>
-                  {bills.map((bill) => (
-                    <BillItem key={bill.id} bill={bill} />
-                  ))}
-                </Stack>
-              )}
-              <AddBillForm />
-            </Box>
-          </AccordionDetails>
-        </Accordion>
+        <DashboardSection
+          title="Bills"
+          subline={upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"}
+          previewCount={2}
+          empty={
+            bills.length === 0 ? (
+              <Typography color="text.secondary">No bills yet. Add one below.</Typography>
+            ) : undefined
+          }
+          footer={<AddBillForm />}
+        >
+          {bills.map((bill) => (
+            <BillItem key={bill.id} bill={bill} />
+          ))}
+        </DashboardSection>
       </Box>
     </Container>
   );

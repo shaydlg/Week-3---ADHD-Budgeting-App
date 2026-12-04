@@ -8,6 +8,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
 import Button from "@mui/material/Button";
+import { ghostBtnSx } from "./uiStyles";
 
 // Shows a "+ Add a bill" button. Clicking it reveals the form; adding a bill
 // (or pressing Cancel) tidies the form away again.
@@ -25,7 +26,7 @@ export default function AddBillForm() {
 
   if (!open) {
     return (
-      <Button variant="outlined" onClick={() => setOpen(true)}>
+      <Button variant="outlined" sx={ghostBtnSx} onClick={() => setOpen(true)}>
         + Add a bill
       </Button>
     );

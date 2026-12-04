@@ -71,14 +71,29 @@ describe("safeToSpend with credit cards (ADR-0010)", () => {
   });
 });
 
+// Safe-to-spend counts CHECKING ONLY (Week 5 QA scope decision). Savings,
+// money-market, and cash-management balances are money set aside, not day-to-day
+// spending, so they are left out even when they hold a real balance.
+describe("spendableBalance account scope (checking only)", () => {
+  it("excludes a savings balance, counting only checking", () => {
+    const accounts = [
+      { balance: 300, account_type: "depository", account_subtype: "checking" },
+      { balance: 900, account_type: "depository", account_subtype: "savings" }, // set aside, not spendable
+    ];
+
+    // Only the $300 checking counts; the $900 savings is excluded.
+    expect(spendableBalance(accounts)).toBe(300);
+  });
+});
+
 // Real Plaid accounts can arrive with a missing balance or subtype, so the math
 // must handle nulls safely (a null balance counts as $0; a null subtype can't be
-// "checking"/"savings", so it's excluded).
+// "checking", so it's excluded).
 describe("spendableBalance with missing data", () => {
   it("treats a null balance as $0 and ignores an account with no subtype", () => {
     const accounts = [
       { balance: 300, account_type: "depository", account_subtype: "checking" },
-      { balance: null, account_type: "depository", account_subtype: "savings" }, // null balance -> $0
+      { balance: null, account_type: "depository", account_subtype: "checking" }, // null balance -> $0
       { balance: 100, account_type: "depository", account_subtype: null }, // null subtype -> excluded
     ];
 

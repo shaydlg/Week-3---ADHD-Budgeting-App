@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePlaidLink } from "react-plaid-link";
 import Button from "@mui/material/Button";
 import { createLinkToken, connectBank } from "./plaid-actions";
+import { ghostBtnSx } from "./uiStyles";
 
 // The button that opens Plaid's secure bank-login window. We fetch a link token
 // from our server, hand it to Plaid Link, and when the user finishes we send
@@ -35,7 +36,8 @@ export default function ConnectBankButton() {
 
   return (
     <Button
-      variant="contained"
+      variant="outlined"
+      sx={ghostBtnSx}
       onClick={() => open()}
       disabled={!ready || !linkToken || busy}
     >

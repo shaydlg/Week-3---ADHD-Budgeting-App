@@ -16,6 +16,7 @@ import InputAdornment from "@mui/material/InputAdornment";
 import CircularProgress from "@mui/material/CircularProgress";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -79,7 +80,10 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, py: 6 }}
       >
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mb: 2.5 }}>
+          <Logo height={36} />
+        </Box>
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 500 }}>
           Welcome back
         </Typography>
         {notice && <Alert severity="info">{notice}</Alert>}
