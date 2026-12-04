@@ -13,6 +13,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import SubmitButton from "./SubmitButton";
+import { UI } from "./uiStyles";
 import { dismissReminder, markBillPaidAndRollForward } from "./reminder-actions";
 import type { Reminder } from "@/lib/reminders";
 
@@ -30,21 +31,25 @@ function friendlyDate(iso: string) {
   });
 }
 
-// A short, calm sentence for each situation. Never shaming, never urgent-red.
-function reminderLine(r: Reminder): string {
+// A short, calm message for each situation. Never shaming, never urgent-red.
+// The primary line states the fact; an optional secondary line reassures.
+function reminderText(r: Reminder): { primary: string; secondary?: string } {
   const { name, amount, due_date } = r.bill;
   const amt = money(Number(amount));
   if (r.tone === "today") {
-    return `${name} (${amt}) is due today.`;
+    return { primary: `${name} (${amt}) is due today.` };
   }
   if (r.tone === "overdue") {
     const days = Math.abs(r.daysUntilDue);
     const when = days === 1 ? "yesterday" : `${days} days ago`;
-    return `${name} (${amt}) was due ${when}. No stress — you can handle it when you're ready.`;
+    return {
+      primary: `${name} (${amt}) was due ${when}.`,
+      secondary: "No stress, you can handle it when you're ready.",
+    };
   }
   const days = r.daysUntilDue;
   const when = days === 1 ? "tomorrow" : `in ${days} days`;
-  return `Heads up: ${name} (${amt}) is due ${when}, on ${friendlyDate(due_date)}.`;
+  return { primary: `Heads up: ${name} (${amt}) is due ${when}, on ${friendlyDate(due_date)}.` };
 }
 
 export default function ReminderBanner({ reminders }: { reminders: Reminder[] }) {
@@ -67,31 +72,33 @@ export default function ReminderBanner({ reminders }: { reminders: Reminder[] })
       </Typography>
 
       {reminders.map((r) => {
-        // All one calm teal family (per design direction). A slightly deeper teal
-        // for overdue, lighter for further-off, but meaning never rides on color
-        // alone: the sentence itself says what's going on.
-        const accent =
-          r.tone === "overdue"
-            ? "primary.dark"
-            : r.tone === "today"
-              ? "primary.main"
-              : "primary.light";
+        // One calm light-teal card (per design direction). Meaning never rides on
+        // color alone: the sentence itself says what's going on.
         return (
           <Box
             key={`${r.bill.id}:${r.bill.due_date}`}
             sx={{
-              border: "1px solid",
-              borderColor: "divider",
-              borderLeft: "4px solid",
-              borderLeftColor: accent,
+              border: `1px solid ${UI.heroBorder}`,
               borderRadius: "8px",
               p: 2,
-              bgcolor: "background.paper",
+              bgcolor: UI.reminderBg,
             }}
           >
-            <Typography variant="body2" sx={{ color: "text.primary" }}>
-              {reminderLine(r)}
-            </Typography>
+            {(() => {
+              const text = reminderText(r);
+              return (
+                <>
+                  <Typography variant="body2" sx={{ color: "primary.dark", fontWeight: 600 }}>
+                    {text.primary}
+                  </Typography>
+                  {text.secondary && (
+                    <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                      {text.secondary}
+                    </Typography>
+                  )}
+                </>
+              );
+            })()}
 
             <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: "wrap", gap: 1 }}>
               {/* Primary action the reminder invites: pay it (and roll a recurring
