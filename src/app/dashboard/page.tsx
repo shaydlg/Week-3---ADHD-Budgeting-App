@@ -13,6 +13,10 @@ import {
 } from "./plaid-actions";
 import AddBillForm from "./AddBillForm";
 import BillItem from "./BillItem";
+import ReminderBanner from "./ReminderBanner";
+import ReminderSettings from "./ReminderSettings";
+import { selectReminders } from "@/lib/reminders";
+import { getReminderState } from "@/lib/reminder-data";
 import AccountRow from "./AccountRow";
 import DashboardSection from "./DashboardSection";
 import RefreshButton from "./RefreshButton";
@@ -101,6 +105,13 @@ export default async function DashboardPage() {
   const upcomingBillsTotal = calcUpcomingBillsTotal(bills);
   const safeToSpend = calcSafeToSpend(accounts, bills);
 
+  // Reminders (Epic 4, ADR-0017): the rules live in src/lib/reminders.ts and the
+  // user's settings/dismissals are read here. "Today" is the server's UTC date,
+  // which matches how bill due dates are stored.
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const { settings: reminderSettings, dismissedKeys } = await getReminderState(user.id);
+  const reminders = selectReminders(bills, reminderSettings, todayISO, dismissedKeys);
+
   return (
     <Container maxWidth="sm">
       {/* Signs the user out after 5 minutes of inactivity (see ADR-0009). */}
@@ -152,9 +163,13 @@ export default async function DashboardPage() {
         </Card>
 
         {/* Section order is ADHD-first: the answer (safe to spend, above), then
-            what protects you (bills), then insight (where money went), then the
-            detail behind it (recent spending), then setup you rarely revisit
-            (accounts). */}
+            what needs action now (reminders), then what protects you (bills),
+            then insight (where money went), then the detail behind it (recent
+            spending), then setup you rarely revisit (accounts). */}
+
+        {/* REMINDERS: calm, dismissable nudges for bills due soon (T24). Renders
+            nothing when there's nothing to nudge about. */}
+        <ReminderBanner reminders={reminders} />
 
         {/* BILLS: surfaced high so obligations are never out of sight. */}
         <DashboardSection
@@ -166,7 +181,12 @@ export default async function DashboardPage() {
               <Typography color="text.secondary">No bills yet. Add one below.</Typography>
             ) : undefined
           }
-          footer={<AddBillForm />}
+          footer={
+            <>
+              <AddBillForm />
+              <ReminderSettings settings={reminderSettings} />
+            </>
+          }
         >
           {bills.map((bill) => (
             <BillItem key={bill.id} bill={bill} />

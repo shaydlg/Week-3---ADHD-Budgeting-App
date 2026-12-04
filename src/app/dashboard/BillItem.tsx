@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { editBill, markBillPaid, deleteBill } from "./actions";
+import { editBill, deleteBill } from "./actions";
+// Mark-paid lives in reminder-actions so a recurring bill rolls forward to its
+// next due date when paid (T27). The security-owned actions.ts is left untouched.
+import { markBillPaidAndRollForward } from "./reminder-actions";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Box from "@mui/material/Box";
@@ -146,7 +149,7 @@ export default function BillItem({ bill }: { bill: Bill }) {
 
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
           {!isPaid && (
-            <Box component="form" action={markBillPaid}>
+            <Box component="form" action={markBillPaidAndRollForward}>
               <input type="hidden" name="id" value={bill.id} />
               <Button
                 type="submit"
