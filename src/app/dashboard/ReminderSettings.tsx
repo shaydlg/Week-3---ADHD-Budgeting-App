@@ -22,12 +22,19 @@ import TuneIcon from "@mui/icons-material/Tune";
 import SubmitButton from "./SubmitButton";
 import { saveReminderSettings } from "./reminder-actions";
 import { ghostBtnSx } from "./uiStyles";
-import type { ReminderSettings as Settings } from "@/lib/reminders";
+import { SHOW_ALL_PER_WEEK, type ReminderSettings as Settings } from "@/lib/reminders";
 
 export default function ReminderSettings({ settings }: { settings: Settings }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(settings.enabled);
+
+  // The "Show at most" select only offers 1, 2, 3, or "Show all". Map whatever is
+  // stored to one of those so the dropdown always shows a real choice: anything
+  // above 3 means the cap is effectively off, so it reads as "Show all".
+  const maxValue = [1, 2, 3].includes(settings.maxPerWeek)
+    ? String(settings.maxPerWeek)
+    : String(SHOW_ALL_PER_WEEK);
 
   async function handleSave(formData: FormData) {
     await saveReminderSettings(formData);
@@ -87,13 +94,14 @@ export default function ReminderSettings({ settings }: { settings: Settings }) {
         name="max_per_week"
         label="Show at most"
         select
-        defaultValue={String(settings.maxPerWeek)}
+        defaultValue={maxValue}
         fullWidth
-        helperText="So reminders never pile up."
+        helperText="So reminders never pile up. Choose Show all to see every one."
       >
         <MenuItem value="1">1 reminder at a time</MenuItem>
         <MenuItem value="2">2 at a time</MenuItem>
         <MenuItem value="3">3 at a time</MenuItem>
+        <MenuItem value={String(SHOW_ALL_PER_WEEK)}>Show all</MenuItem>
       </TextField>
 
       {!enabled && (

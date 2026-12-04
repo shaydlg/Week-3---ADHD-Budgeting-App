@@ -10,6 +10,7 @@ import {
   selectReminders,
   dismissalKey,
   DEFAULT_REMINDER_SETTINGS,
+  SHOW_ALL_PER_WEEK,
   type BillForReminder,
   type ReminderSettings,
 } from "./reminders";
@@ -49,7 +50,12 @@ describe("clampSettings", () => {
   it("clamps numbers that are out of range instead of trusting them", () => {
     expect(clampSettings({ leadDays: 999 }).leadDays).toBe(30); // capped at MAX_LEAD_DAYS
     expect(clampSettings({ leadDays: -5 }).leadDays).toBe(0); // never negative
-    expect(clampSettings({ maxPerWeek: 50 }).maxPerWeek).toBe(7); // capped at MAX_PER_WEEK
+    expect(clampSettings({ maxPerWeek: -3 }).maxPerWeek).toBe(0); // never negative
+    expect(clampSettings({ maxPerWeek: 50_000 }).maxPerWeek).toBe(SHOW_ALL_PER_WEEK); // capped
+  });
+
+  it("keeps the 'show all' value as a valid setting", () => {
+    expect(clampSettings({ maxPerWeek: SHOW_ALL_PER_WEEK }).maxPerWeek).toBe(SHOW_ALL_PER_WEEK);
   });
 
   it("falls back to the default when a number is garbled", () => {
@@ -168,6 +174,13 @@ describe("selectReminders (sorting, cap, dismissal)", () => {
 
   it("shows nothing when the cap is zero", () => {
     expect(selectReminders(bills, { ...settings, maxPerWeek: 0 }, today)).toEqual([]);
+  });
+
+  it("shows every due reminder when the cap is 'show all'", () => {
+    const ids = selectReminders(bills, { ...settings, maxPerWeek: SHOW_ALL_PER_WEEK }, today).map(
+      (r) => r.bill.id
+    );
+    expect(ids).toEqual(["overdue", "today", "soon"]); // all three, none capped
   });
 
   it("hides a reminder the user dismissed for this occurrence", () => {

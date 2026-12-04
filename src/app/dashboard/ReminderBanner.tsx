@@ -60,16 +60,22 @@ export default function ReminderBanner({ reminders }: { reminders: Reminder[] })
         id="reminders-heading"
         variant="overline"
         component="h2"
-        sx={{ color: "secondary.dark", display: "flex", alignItems: "center", gap: 0.75 }}
+        sx={{ color: "primary.dark", display: "flex", alignItems: "center", gap: 0.75 }}
       >
         <NotificationsNoneIcon fontSize="small" aria-hidden="true" />
         Reminders
       </Typography>
 
       {reminders.map((r) => {
-        // A gentle amber accent for overdue, a quiet neutral for the rest. Meaning
-        // never rides on color alone: the sentence itself says what's going on.
-        const accent = r.tone === "overdue" ? "warning.main" : "secondary.main";
+        // All one calm teal family (per design direction). A slightly deeper teal
+        // for overdue, lighter for further-off, but meaning never rides on color
+        // alone: the sentence itself says what's going on.
+        const accent =
+          r.tone === "overdue"
+            ? "primary.dark"
+            : r.tone === "today"
+              ? "primary.main"
+              : "primary.light";
         return (
           <Box
             key={`${r.bill.id}:${r.bill.due_date}`}

@@ -35,7 +35,11 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 
 // Outer limits, so a stored or submitted value can never be absurd.
 export const MAX_LEAD_DAYS = 30;
-export const MAX_PER_WEEK = 7;
+// The numbered dials go up to 3. "Show all" posts SHOW_ALL_PER_WEEK, which is
+// large enough that no realistic number of reminders is ever hidden — it acts as
+// "no cap." MAX_PER_WEEK is the clamp ceiling that lets that value through.
+export const SHOW_ALL_PER_WEEK = 999;
+export const MAX_PER_WEEK = SHOW_ALL_PER_WEEK;
 
 /**
  * Normalize whatever we were given (from a form, or an old database row) into a
