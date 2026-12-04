@@ -13,7 +13,7 @@ export default defineConfig({
       // app is tested by hand / in the browser, so including it would give a low,
       // noisy number. Scoped like this, the gate means something real:
       // "don't add untested budget logic."
-      include: ["src/lib/budget.ts"],
+      include: ["src/lib/budget.ts", "src/lib/reminders.ts"],
       reporter: ["text", "text-summary"],
       // Fail the run if coverage of that file drops below these lines. Our tests
       // cover it fully today; this keeps it that way.

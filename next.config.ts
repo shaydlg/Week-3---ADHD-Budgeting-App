@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
   //  - Referrer-Policy: don't leak full URLs to other sites.
   //  - Permissions-Policy: turn off device features the app does not use.
   async headers() {
+    // React (and Turbopack) need eval() for debugging in DEVELOPMENT only.
+    // Production never uses eval, so the deployed app keeps the strict policy
+    // (see ADR-0014). This only loosens script-src on the local dev server.
+    const isDev = process.env.NODE_ENV !== "production";
+    const scriptSrc = isDev
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.plaid.com"
+      : "script-src 'self' 'unsafe-inline' https://cdn.plaid.com";
+
     const csp = [
       "default-src 'self'",
       "base-uri 'self'",
@@ -32,7 +40,7 @@ const nextConfig: NextConfig = {
       "img-src 'self' data: https:",
       "font-src 'self' data:",
       "style-src 'self' 'unsafe-inline'",
-      "script-src 'self' 'unsafe-inline' https://cdn.plaid.com",
+      scriptSrc,
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.plaid.com",
       "frame-src https://cdn.plaid.com",
     ].join("; ");

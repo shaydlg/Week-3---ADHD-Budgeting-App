@@ -15,6 +15,7 @@ export const UI = {
   tertiaryLine: "#cfd2cf", // neutral border on tertiary buttons
   heroBg: "#e8f4f7", // the safe-to-spend panel fill
   heroBorder: "#8fc9d4",
+  reminderBg: "#f6fbfc", // reminder cards: the faintest teal wash, lighter than heroBg, not white
   sectionBg: "#fcfcfb", // section cards: almost white, one step off pure white
 } as const;
 
