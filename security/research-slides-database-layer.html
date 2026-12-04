@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Securing the Database Layer — Week 6</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.css" />
+  <style>
+    :root {
+      --teal: #0a7f94; --teal-dark: #076575; --teal-light: #3fa0b2;
+      --teal-100: #eaf3f4; --teal-200: #cfe4e6;
+      --t1: #d6ebee; --t2: #a9d6dc; --t3: #4fa6b6; --t4: #0a7f94;
+      --green: #2e7d5b; --green-tint: #e9f3ee; --green-line: #c7e3d4;
+      --rose: #b3261e; --rose-tint: #fbeceb; --rose-line: #f3c9c7;
+      --ink: #1b201e; --ink-soft: #5a615d; --line: #e4e7e4;
+      --canvas: #f7f8f6; --surface: #ffffff;
+    }
+    html, body, .reveal-viewport { background: var(--canvas); }
+    .reveal { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
+      color: var(--ink); font-size: 17px; -webkit-font-smoothing: antialiased; }
+    .reveal .slides, .reveal section { text-align: left; }
+
+    /* TYPE SCALE */
+    .reveal .d1 { font-size: 46px; font-weight: 700; color: var(--teal); line-height: 1.08; letter-spacing: -0.01em; }
+    .reveal .h1 { font-size: 34px; font-weight: 700; color: var(--teal); line-height: 1.14; margin: 0 0 26px; }
+    .reveal .h2 { font-size: 24px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+    .reveal .h3 { font-size: 21px; font-weight: 700; color: var(--teal-dark); line-height: 1.22; }
+    .reveal .bodyL, .reveal p, .reveal li { font-size: 17px; line-height: 1.55; color: var(--ink); }
+    .reveal .bodyS { font-size: 14px; line-height: 1.5; color: var(--ink); }
+    .reveal .caption { font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+    .reveal strong { color: var(--teal-dark); font-weight: 600; }
+    .reveal .soft { color: var(--ink-soft); }
+    .reveal em { font-style: italic; }
+    .reveal u { text-decoration: underline; text-underline-offset: 3px; }
+    .reveal code { background: #eef3f3; color: var(--teal-dark); border-radius: 4px; padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* bullets in primary color */
+    .reveal ul { margin: 0; padding: 0; list-style: none; }
+    .reveal li { margin: 0.65em 0; }
+    .reveal ul.dot li { position: relative; padding-left: 22px; }
+    .reveal ul.dot li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+
+    /* COMPONENTS */
+    .reveal .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
+    .reveal .card.play { display: flex; flex-direction: column; }
+    .reveal .card.play .tags { margin-top: auto; padding-top: 14px; }
+    .reveal .callout { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 19px; font-size: 17px; line-height: 1.5; }
+    .reveal .callout.teal { background: var(--teal-100); border-color: var(--teal-200); }
+    .reveal .callout.warn { background: var(--rose-tint); border-color: var(--rose-line); font-size: 14px; line-height: 1.5; }
+    .reveal .callout.pass { background: var(--green-tint); border-color: var(--green-line); }
+    .reveal .warn { color: var(--rose); font-weight: 600; }
+    .reveal .pass { color: var(--green); font-weight: 600; }
+    .reveal span.pass { background: #dcefe3; border-radius: 3px; padding: 0 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+    .reveal .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .reveal .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .reveal .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .reveal .row { display: flex; gap: 28px; align-items: center; }
+    .reveal .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .reveal .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
+    .reveal .tag.rose { background: var(--rose); color: #fff; }
+    .reveal .tag.line { background: var(--teal-100); border: 1px solid var(--teal-200); color: var(--teal-dark); font-weight: 600; }
+    /* square label (slide 3), matches the icon box */
+    .reveal .sqtag { height: 32px; display: inline-flex; align-items: center; padding: 0 13px; border-radius: 9px; background: var(--teal-100); color: var(--teal-dark); font-weight: 700; font-size: 15px; }
+    .reveal .numbadge { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--teal-100); color: var(--teal-dark); font-weight: 700; font-size: 20px; flex: none; }
+    .reveal .numbadge.sm { width: 32px; height: 32px; font-size: 15px; border-radius: 9px; }
+    .reveal .ico { width: 32px; height: 32px; border-radius: 9px; background: var(--teal-100); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .reveal .ico.lg { width: 44px; height: 44px; border-radius: 12px; }
+    .reveal svg { display: block; }
+    .reveal .ic { stroke: var(--teal); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .reveal .ic.rose { stroke: var(--rose); } .reveal .ic.green { stroke: var(--green); }
+    .reveal .eyebrow { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+
+    /* tiers + connectors (slide 4) */
+    .reveal .tier { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; text-align: center; font-weight: 600; font-size: 17px; }
+    .reveal .tier.db { background: var(--teal-100); border-color: var(--teal); color: var(--teal-dark); }
+    .reveal .conn { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .reveal .conn .lbl { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+
+    /* chart */
+    .reveal .chart { display: flex; align-items: flex-end; gap: 28px; height: 240px; padding: 0 8px; border-bottom: 2px solid var(--line); }
+    .reveal .bar { width: 74px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+    .reveal .bar .fill { width: 100%; border-radius: 8px 8px 0 0; }
+    .reveal .bar .v { font-weight: 700; font-size: 20px; margin-bottom: 7px; color: var(--teal-dark); }
+    .reveal .bar .k { font-size: 13px; color: var(--ink-soft); margin-top: 9px; text-align: center; line-height: 1.3; }
+
+    /* defense-in-depth */
+    .reveal .layer { border-radius: 10px; padding: 12px 16px; color: #fff; font-weight: 600; font-size: 16px; }
+
+    .reveal .slide-number { background: transparent; color: var(--ink-soft); font-size: 13px; }
+    .reveal section img { border: none; box-shadow: none; }
+  </style>
+</head>
+<body>
+  <div class="reveal"><div class="slides">
+
+    <!-- 1 · COVER -->
+    <section>
+      <div class="row" style="gap:34px;">
+        <div class="ico" style="width:160px; height:160px; border-radius:28px;">
+          <svg width="92" height="92" viewBox="0 0 48 48" aria-hidden="true">
+            <ellipse class="ic" cx="24" cy="12" rx="14" ry="5"/>
+            <path class="ic" d="M10 12v12c0 2.8 6.3 5 14 5s14-2.2 14-5V12"/>
+            <path class="ic" d="M10 24v12c0 2.8 6.3 5 14 5s14-2.2 14-5V24"/>
+            <rect class="ic" x="19" y="22" width="10" height="9" rx="2" fill="#fff"/>
+            <path class="ic" d="M21 22v-2a3 3 0 0 1 6 0v2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="d1">Securing the Database&nbsp;Layer</div>
+          <div class="h2" style="margin:12px 0 10px;">Week&nbsp;6 · Information &amp; Network Security</div>
+          <p class="bodyL soft" style="margin:0;">AI Development Residency · research report &amp; slide deck<br/>
+          Case study: the ADHD Budgeting App · Next.js · Supabase/PostgreSQL · Plaid</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · CROWN JEWELS -->
+    <section>
+      <div class="h1">Why the database is the "crown jewels"</div>
+      <div class="row" style="gap:40px; align-items:center;">
+        <div class="ico" style="width:150px; height:150px; border-radius:26px;">
+          <svg width="86" height="86" viewBox="0 0 48 48" aria-hidden="true">
+            <ellipse class="ic" cx="24" cy="12" rx="14" ry="5"/>
+            <path class="ic" d="M10 12v12c0 2.8 6.3 5 14 5s14-2.2 14-5V12"/>
+            <path class="ic" d="M10 24v12c0 2.8 6.3 5 14 5s14-2.2 14-5V24"/>
+            <rect class="ic rose" x="18" y="21" width="12" height="10" rx="2" fill="#fff"/>
+            <path class="ic rose" d="M20.5 21v-2a3.5 3.5 0 0 1 7 0v2"/>
+          </svg>
+        </div>
+        <div style="flex:1;">
+          <p class="h2" style="margin:0 0 16px;">Every app is really one thing: a careful way of moving data in and out of <strong>one place</strong>.</p>
+          <ul class="dot">
+            <li>Break a layer, and you cause trouble.</li>
+            <li>Break the database, and you reach <strong>all of it</strong>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout warn" style="margin-top:44px;">An attacker who reaches the database can read, change, or steal <span class="warn">everything at once</span>: <u>every account, balance, and secret</u>.</div>
+    </section>
+
+    <!-- 3 · WHAT HAPPENS -->
+    <section>
+      <div class="h1">What happens at this layer</div>
+      <div class="grid2">
+        <div class="card">
+          <div class="eyebrow">
+            <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><path class="ic" d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></span>
+            <span class="sqtag">software</span>
+          </div>
+          <ul class="dot">
+            <li>A <strong>DBMS</strong> (Database Management System) stores rows and answers <strong>SQL</strong> questions. Here that is <strong>PostgreSQL</strong>, run by <strong>Supabase</strong>.</li>
+            <li>Does <strong>CRUD</strong>: Create, Read, Update, Delete.</li>
+            <li>Enforces <strong>rules</strong>: who sees which rows (RLS), who may connect (roles &amp; grants).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="eyebrow">
+            <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="9"/><path class="ic" d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+            <span class="sqtag">network</span>
+          </div>
+          <ul class="dot">
+            <li>Runs on its own <strong>database server</strong>, which <strong>Supabase</strong> hosts, reached over the wire.</li>
+            <li>Must use <strong>TLS</strong> (Transport Layer Security): the encryption behind the <code>https</code> lock.</li>
+            <li>Must <strong>not</strong> be open to the whole internet.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · 3-TIER, aligned -->
+    <section>
+      <div class="h1">The app in one picture</div>
+      <div style="position:relative; margin-bottom:18px;">
+        <div class="grid3">
+          <div class="tier" style="width:180px; margin:0 auto;">Browser</div>
+          <div class="tier" style="width:180px; margin:0 auto;">Server · Vercel</div>
+          <div class="tier db" style="width:180px; margin:0 auto;">Supabase Postgres</div>
+        </div>
+        <span class="conn" style="left:33.33%;"><span class="lbl">HTTPS</span><svg width="80" height="14" aria-hidden="true"><path d="M2 7 H70" stroke="#5a615d" stroke-width="2" marker-end="url(#a4)"/><defs><marker id="a4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0l6 3-6 3z" fill="#5a615d"/></marker></defs></svg></span>
+        <span class="conn" style="left:66.66%;"><span class="lbl">TLS</span><svg width="80" height="14" aria-hidden="true"><path d="M2 7 H70" stroke="#5a615d" stroke-width="2" marker-end="url(#a4b)"/><defs><marker id="a4b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0l6 3-6 3z" fill="#5a615d"/></marker></defs></svg></span>
+      </div>
+      <div class="grid3">
+        <div class="callout"><span class="caption" style="color:var(--teal-dark); font-weight:700;">BROWSER</span><br/>Never talks to the database directly.</div>
+        <div class="callout"><span class="caption" style="color:var(--teal-dark); font-weight:700;">SERVER</span><br/>Holds secret tokens, reachable by trusted server code only.</div>
+        <div class="callout teal"><span class="caption" style="color:var(--teal-dark); font-weight:700;">DATABASE</span><br/>Row Level Security limits every query to its owner.</div>
+      </div>
+    </section>
+
+    <!-- 5 · SIX FAMILIES -->
+    <section>
+      <div class="h1">Vulnerabilities · six families</div>
+      <div class="grid3">
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">1</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><path class="ic" d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></span></div><div class="h3" style="font-size:19px;">Injection</div><p class="bodyS soft">SQL / NoSQL commands sneaked into a data field.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">2</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="8" cy="12" r="4"/><path class="ic" d="M12 12h9M18 12v4M15 12v3"/></svg></span></div><div class="h3" style="font-size:19px;">Access control</div><p class="bodyS soft">IDOR, weak RLS, over-broad grants.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">3</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><rect class="ic" x="5" y="11" width="14" height="9" rx="2"/><path class="ic" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div><div class="h3" style="font-size:19px;">Exposed secrets</div><p class="bodyS soft">Tokens &amp; keys readable at rest.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">4</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><rect class="ic" x="4" y="5" width="16" height="14" rx="2"/><circle class="ic" cx="12" cy="11" r="2.4"/><path class="ic" d="M8.5 16c.6-1.6 2-2.2 3.5-2.2S14.9 14.4 15.5 16"/></svg></span></div><div class="h3" style="font-size:19px;">Weak DB auth</div><p class="bodyS soft">Default creds, leaked service keys.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">5</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><rect class="ic" x="7" y="4" width="11" height="14" rx="2"/><path class="ic" d="M4 8v12h11"/></svg></span></div><div class="h3" style="font-size:19px;">Breach / backups</div><p class="bodyS soft">Over-returned data, unencrypted backups.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">6</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="8.5"/><path class="ic" d="M3.5 12h17M12 3.5c2.7 2.7 2.7 14.3 0 17M12 3.5c-2.7 2.7-2.7 14.3 0 17"/></svg></span></div><div class="h3" style="font-size:19px;">Network</div><p class="bodyS soft">Public DB, no TLS, denial of service.</p></div>
+      </div>
+    </section>
+
+    <!-- 6 · INJECTION -->
+    <section>
+      <div class="eyebrow"><span class="numbadge">1</span><span class="ico lg"><svg width="24" height="24" viewBox="0 0 24 24"><path class="ic" d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></span></div>
+      <div class="h1" style="margin-bottom:8px;">SQL Injection</div>
+      <p class="bodyL soft" style="margin:0 0 22px;">Typing database <em>commands</em> into a box meant for <em>data</em>.</p>
+      <div class="row" style="gap:26px; align-items:center; margin-bottom:32px;">
+        <div class="card" style="flex:none; padding:18px 22px;">
+          <div class="caption" style="margin-bottom:8px;">SEARCH FIELD</div>
+          <code style="font-size:21px;">' OR '1'='1</code>
+        </div>
+        <svg width="78" height="32"><path d="M4 16 H66" stroke="#5a615d" stroke-width="1.8" marker-end="url(#b)"/><defs><marker id="b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0l6 3-6 3z" fill="#5a615d"/></marker></defs></svg>
+        <span class="ico lg" style="width:64px; height:64px; border-radius:16px;"><svg width="38" height="38" viewBox="0 0 48 48"><ellipse class="ic" cx="24" cy="12" rx="14" ry="5"/><path class="ic" d="M10 12v12c0 2.8 6.3 5 14 5s14-2.2 14-5V12"/><path class="ic" d="M10 24v12c0 2.8 6.3 5 14 5s14-2.2 14-5V24"/></svg></span>
+        <div class="callout" style="flex:1;">The database treats the input as a <strong>command</strong>, not data.</div>
+      </div>
+      <div class="callout warn">Consequence: read every row, bypass a login, or change and delete data. One flaw can expose the <span class="warn">entire</span> database.</div>
+    </section>
+
+    <!-- 7 · ACCESS CONTROL -->
+    <section>
+      <div class="eyebrow"><span class="numbadge">2</span><span class="ico lg"><svg width="24" height="24" viewBox="0 0 24 24"><circle class="ic" cx="8" cy="12" r="4"/><path class="ic" d="M12 12h9M18 12v4M15 12v3"/></svg></span></div>
+      <div class="h1" style="margin-bottom:8px;">Broken Access Control</div>
+      <p class="bodyL soft" style="margin:0 0 18px;">The #1 risk when many users share one database.</p>
+      <svg width="800" height="132" viewBox="0 0 800 132" aria-hidden="true" style="display:block; margin:0 auto 18px;">
+        <circle cx="74" cy="40" r="15" class="ic"/><path class="ic" d="M50 82c0-13 11-20 24-20s24 7 24 20"/>
+        <text x="74" y="108" text-anchor="middle" font-size="14" font-weight="600" fill="#1b201e">User A</text>
+        <rect x="158" y="24" width="160" height="78" rx="10" fill="var(--teal-100)" stroke="var(--teal)"/>
+        <text x="238" y="50" text-anchor="middle" font-size="13" fill="#076575">A's rows</text>
+        <line x1="174" y1="68" x2="302" y2="68" stroke="#3fa0b2" stroke-width="2.2"/><line x1="174" y1="82" x2="302" y2="82" stroke="#3fa0b2" stroke-width="2.2"/>
+        <circle cx="726" cy="40" r="15" class="ic rose"/><path class="ic rose" d="M702 82c0-13 11-20 24-20s24 7 24 20"/>
+        <text x="726" y="108" text-anchor="middle" font-size="14" font-weight="600" fill="#b3261e">User B</text>
+        <path d="M690 66 H378" stroke="#b3261e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#c)"/>
+        <path d="M350 42 l22 -8 l22 8 v20 c0 15 -13 22 -22 26 c-9 -4 -22 -11 -22 -26 z" fill="#fff" stroke="var(--teal)" stroke-width="2"/>
+        <path d="M361 62 l7 7 l13 -14" fill="none" stroke="var(--teal)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="372" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#076575">RLS blocks it</text>
+        <defs><marker id="c" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0l6 3-6 3z" fill="#b3261e"/></marker></defs>
+      </svg>
+      <div class="grid3">
+        <div class="card" style="padding:16px 18px;"><div class="h3" style="font-size:16px;">IDOR</div><p class="bodyS soft" style="margin-top:4px;">Change an ID to grab another user's record. (Insecure Direct Object Reference)</p></div>
+        <div class="card" style="padding:16px 18px;"><div class="h3" style="font-size:16px;">Weak RLS</div><p class="bodyS soft" style="margin-top:4px;">A policy that guards reads but not writes.</p></div>
+        <div class="card" style="padding:16px 18px;"><div class="h3" style="font-size:16px;">Over-broad grants</div><p class="bodyS soft" style="margin-top:4px;">A secret table exposed to the public role.</p></div>
+      </div>
+    </section>
+
+    <!-- 8 · EXPOSED SECRETS / F1 (tall panels) -->
+    <section>
+      <div class="eyebrow"><span class="numbadge">3</span><span class="ico lg"><svg width="24" height="24" viewBox="0 0 24 24"><rect class="ic" x="5" y="11" width="14" height="9" rx="2"/><path class="ic" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></div>
+      <div class="h1" style="margin-bottom:10px;">Exposed Secrets at Rest</div>
+      <div class="row" style="gap:12px; margin-bottom:18px;"><span class="tag rose">finding F1 · High</span><span class="bodyL soft">The Plaid bank token lived in the database, reachable by the browser.</span></div>
+      <div class="grid2">
+        <div class="callout warn" style="text-align:center; padding:24px 20px 28px;">
+          <svg width="120" height="64" viewBox="0 0 120 64" aria-hidden="true" style="margin:0 auto 6px;">
+            <rect class="ic rose" x="12" y="14" width="34" height="26" rx="3"/><path class="ic rose" d="M12 21h34"/>
+            <path d="M50 27 H74" stroke="#b3261e" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#d)"/>
+            <rect class="ic rose" x="80" y="16" width="22" height="18" rx="2" fill="#fff"/><path class="ic rose" d="M84.5 16v-3a4 4 0 0 1 8 0v3"/>
+            <defs><marker id="d" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0l6 3-6 3z" fill="#b3261e"/></marker></defs>
+          </svg>
+          <div class="h3" style="font-size:18px; color:var(--rose); margin-bottom:6px;">Before</div>
+          <span class="bodyS">The browser role could read a <span class="warn">live bank token</span>.</span>
+        </div>
+        <div class="callout pass" style="text-align:center; padding:24px 20px 28px;">
+          <svg width="120" height="64" viewBox="0 0 120 64" aria-hidden="true" style="margin:0 auto 6px;">
+            <rect class="ic green" x="16" y="12" width="28" height="32" rx="3"/><path class="ic green" d="M16 22h28M16 32h28"/><circle cx="22" cy="17" r="1.5" fill="#2e7d5b"/>
+            <rect class="ic green" x="80" y="16" width="22" height="18" rx="2" fill="#fff"/><path class="ic green" d="M84.5 16v-3a4 4 0 0 1 8 0v3"/>
+            <path d="M50 28 h16" stroke="#2e7d5b" stroke-width="2"/><path d="M60 22 l6 6 l-6 6" fill="none" stroke="#2e7d5b" stroke-width="2"/>
+          </svg>
+          <div class="h3" style="font-size:18px; color:var(--green); margin-bottom:6px;">After</div>
+          <span class="bodyS">Server-only admin client; browser access <span class="pass">revoked</span>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9 · AUTH / BREACH / NETWORK -->
+    <section>
+      <div class="h1">Auth, Breach &amp; Network</div>
+      <div class="grid3">
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">4</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><rect class="ic" x="4" y="5" width="16" height="14" rx="2"/><circle class="ic" cx="12" cy="11" r="2.4"/><path class="ic" d="M8.5 16c.6-1.6 2-2.2 3.5-2.2S14.9 14.4 15.5 16"/></svg></span></div><div class="h3" style="font-size:18px;">Weak DB auth</div><p class="bodyS soft">Default passwords, keys in code, a powerful service key leaking to the browser.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">5</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><rect class="ic" x="7" y="4" width="11" height="14" rx="2"/><path class="ic" d="M4 8v12h11"/></svg></span></div><div class="h3" style="font-size:18px;">Breach &amp; backups</div><p class="bodyS soft">Over-returned data, logs holding secrets, <strong>unencrypted backups</strong>: a full copy of the crown jewels.</p></div>
+        <div class="card"><div class="eyebrow"><span class="numbadge sm">6</span><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="8.5"/><path class="ic" d="M3.5 12h17M12 3.5c2.7 2.7 2.7 14.3 0 17M12 3.5c-2.7 2.7-2.7 14.3 0 17"/></svg></span></div><div class="h3" style="font-size:18px;">Network</div><p class="bodyS soft">A publicly reachable database, traffic with no TLS, or a flood of expensive queries (DoS).</p></div>
+      </div>
+    </section>
+
+    <!-- 10 · CHART -->
+    <section>
+      <div class="h1">Our pentest results, by severity</div>
+      <div class="row" style="gap:40px; align-items:flex-end;">
+        <div class="chart" style="flex:none;">
+          <div class="bar"><span class="v">0</span><div class="fill" style="height:4px; background:var(--t1);"></div><span class="k">P0<br/>critical</span></div>
+          <div class="bar"><span class="v">1</span><div class="fill" style="height:50px; background:var(--t2);"></div><span class="k">P1<br/>high</span></div>
+          <div class="bar"><span class="v">2</span><div class="fill" style="height:98px; background:var(--t3);"></div><span class="k">P2<br/>medium</span></div>
+          <div class="bar"><span class="v">4</span><div class="fill" style="height:196px; background:var(--t4);"></div><span class="k">P3<br/>low</span></div>
+        </div>
+        <div style="flex:1;">
+          <div class="h2" style="color:var(--teal); font-size:26px;">0 critical.</div>
+          <p class="bodyL" style="margin:6px 0 0;">The core, who-can-see-what, held.</p>
+          <div class="card" style="margin-top:18px; padding:16px 18px;"><p class="bodyS soft" style="margin:0;">7 findings total. The one High (F1) and both Mediums lived at or near the database layer, and each now has an executable test that <span class="pass">blocks the build</span> if it regresses.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 · WHY HARD (4 cards, icons, horizontal) -->
+    <section>
+      <div class="h1">Why this layer is hard to protect</div>
+      <div class="grid4">
+        <div class="card"><span class="ico" style="margin-bottom:12px;"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="8"/><circle class="ic" cx="12" cy="12" r="3.5"/></svg></span><p class="bodyS">Highest-value target, so the <strong>smallest gap exposes everyone</strong>.</p></div>
+        <div class="card"><span class="ico" style="margin-bottom:12px;"><svg width="18" height="18" viewBox="0 0 24 24"><circle class="ic" cx="10.5" cy="10.5" r="6.5"/><path class="ic" d="M15 15l4 4"/></svg></span><p class="bodyS">Correct access control is <strong>subtle</strong>; insecure code still works fine for normal users.</p></div>
+        <div class="card"><span class="ico" style="margin-bottom:12px;"><svg width="18" height="18" viewBox="0 0 24 24"><path class="ic" d="M12 3l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/></svg></span><p class="bodyS">Managed platforms hide the OS, but <strong>you still own RLS, grants &amp; what you store</strong>.</p></div>
+        <div class="card"><span class="ico" style="margin-bottom:12px;"><svg width="18" height="18" viewBox="0 0 24 24"><path class="ic" d="M4 7h16M4 12h16M4 17h10"/></svg></span><p class="bodyS">Every migration can quietly re-open a table, so schemas <strong>drift</strong>.</p></div>
+      </div>
+    </section>
+
+    <!-- 12 · PLAYBOOK 1/2 -->
+    <section>
+      <div class="h1">The OWASP playbook · 1/2</div>
+      <div class="grid3">
+        <div class="card play"><div class="h3">Parameterize queries</div><p class="bodyS" style="margin:10px 0 0;">Separate commands from data; never concatenate input into SQL.</p><div class="tags"><span class="tag line">SQL Injection Prevention</span><span class="tag line">Query Parameterization</span></div></div>
+        <div class="card play"><div class="h3">Least privilege &amp; ownership</div><p class="bodyS" style="margin:10px 0 0;">RLS on every table, deny by default, grant to the narrowest role.</p><div class="tags"><span class="tag line">Access Control</span><span class="tag line">IDOR Prevention</span><span class="tag line">Multi-Tenant</span></div></div>
+        <div class="card play"><div class="h3">Secrets server-only</div><p class="bodyS" style="margin:10px 0 0;">Our <strong>F1 fix</strong>: <code>plaid_items</code> via a server-only client; encrypt at rest.</p><div class="tags"><span class="tag line">Secrets Management</span><span class="tag line">Cryptographic Storage</span></div></div>
+      </div>
+    </section>
+
+    <!-- 13 · PLAYBOOK 2/2 (horizontal 4) -->
+    <section>
+      <div class="h1">The OWASP playbook · 2/2</div>
+      <div class="grid4">
+        <div class="card play"><div class="h3" style="font-size:19px;">Strong DB auth</div><p class="bodyS" style="margin:10px 0 0;">No default creds, keys in env vars, never expose the service key.</p><div class="tags"><span class="tag line">Secrets Management</span><span class="tag line">Database Security</span></div></div>
+        <div class="card play"><div class="h3" style="font-size:19px;">Defense in depth</div><p class="bodyS" style="margin:10px 0 0;">Validate in the app <em>and</em> add DB constraints. Our <strong>F7 fix</strong>.</p><div class="tags"><span class="tag line">Input Validation</span><span class="tag line">Database Security</span></div></div>
+        <div class="card play"><div class="h3" style="font-size:19px;">Protect path &amp; backups</div><p class="bodyS" style="margin:10px 0 0;">No public DB, TLS in transit, encrypted backups.</p><div class="tags"><span class="tag line">Transport Layer Security</span><span class="tag line">Secure Cloud Architecture</span></div></div>
+        <div class="card play"><div class="h3" style="font-size:19px;">Log, monitor &amp; test</div><p class="bodyS" style="margin:10px 0 0;">Turn each control into a CI test that <span class="pass">blocks the build</span>.</p><div class="tags"><span class="tag line">Logging</span><span class="tag line">Authorization Regression Testing</span></div></div>
+      </div>
+    </section>
+
+    <!-- 14 · TAKEAWAY -->
+    <section>
+      <div class="h1">Takeaway · defense in depth</div>
+      <div class="row" style="gap:56px; align-items:flex-start;">
+        <div style="flex:none; width:420px;">
+          <div class="layer" style="background:var(--t1); color:var(--teal-dark); width:100%;">CI @security tests</div>
+          <div class="layer" style="background:var(--t2); color:var(--teal-dark); width:88%; margin:8px 0 8px 6%;">Secrets server-only</div>
+          <div class="layer" style="background:var(--t3); width:76%; margin:0 0 8px 12%;">Row Level Security</div>
+          <div class="layer" style="background:var(--t4); width:64%; margin:0 0 8px 18%;">Input validation</div>
+          <div class="layer" style="background:var(--teal-dark); width:46%; margin:0 auto 0 27%;">🔒 your data</div>
+        </div>
+        <div style="flex:1;">
+          <div class="callout pass" style="margin-bottom:16px;"><span class="pass" style="font-size:20px; font-weight:700;">0 critical</span> · 7 found &amp; fixed</div>
+          <p class="bodyL">The attacks are known. The defenses are known. <span style="font-weight:600;">The hard part is applying <strong>all</strong> of them, because the database is the one place a single missed rule exposes <span class="warn">everyone</span>.</span></p>
+          <p class="caption" style="margin-top:14px;">Full report: <code>security/research-report-database-layer.md</code></p>
+        </div>
+      </div>
+    </section>
+
+  </div></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.js"></script>
+  <script>Reveal.initialize({ hash: true, slideNumber: "c/t", transition: "fade", transitionSpeed: "slow", width: 1000, height: 720, margin: 0.055 });</script>
+</body>
+</html>
