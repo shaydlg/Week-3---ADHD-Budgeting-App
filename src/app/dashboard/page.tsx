@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
-  totalSpent as calcTotalSpent,
   spendableBalance as calcSpendable,
   upcomingBills as calcUpcomingBills,
   upcomingBillsTotal as calcUpcomingBillsTotal,
@@ -18,6 +17,7 @@ import AccountRow from "./AccountRow";
 import DashboardSection from "./DashboardSection";
 import RefreshButton from "./RefreshButton";
 import ConnectBankButton from "./ConnectBankButton";
+import SpendingPreviewCard from "./SpendingPreviewCard";
 import SubmitButton from "./SubmitButton";
 import SignOutButton from "@/components/SignOutButton";
 import IdleTimeout from "@/components/IdleTimeout";
@@ -69,14 +69,21 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
+  // The spending views look back 30 days; the same window feeds the summary and
+  // the recent list, so their totals and timeframe always agree.
+  const spendingSince = new Date();
+  spendingSince.setDate(spendingSince.getDate() - 30);
+  const spendingSinceISO = spendingSince.toISOString().slice(0, 10);
+
   const [{ data: accountsData }, { data: txnData }, { data: billsData }] =
     await Promise.all([
       supabase.from("linked_accounts").select("*").order("created_at"),
       supabase
         .from("transactions")
         .select("*")
+        .gte("date", spendingSinceISO)
         .order("date", { ascending: false })
-        .limit(15),
+        .limit(100),
       supabase.from("bills").select("*").order("due_date", { ascending: true }),
     ]);
 
@@ -89,7 +96,6 @@ export default async function DashboardPage() {
     .slice()
     .sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid"));
   // Budget math now lives in src/lib/budget.ts so it can be unit-tested.
-  const totalSpent = calcTotalSpent(txns);
   const spendable = calcSpendable(accounts);
   const upcomingBills = calcUpcomingBills(bills);
   const upcomingBillsTotal = calcUpcomingBillsTotal(bills);
@@ -105,15 +111,10 @@ export default async function DashboardPage() {
           <Logo />
           <SignOutButton />
         </Stack>
-        {/* Page title and who is signed in. */}
-        <Box>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
-            Your money
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5, color: "text.secondary" }}>
-            Signed in as {user.email}
-          </Typography>
-        </Box>
+        {/* Page title. */}
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+          Your money
+        </Typography>
 
         {/* SAFE TO SPEND: the hero of the dashboard. A defined teal panel lifts
             the one number that matters above the neutral sections below. */}
@@ -139,7 +140,7 @@ export default async function DashboardPage() {
               {money(safeToSpend)}
             </Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {money(spendable)} in checking &minus; {money(upcomingBillsTotal)} in bills
+              {money(spendable)} in checking - {money(upcomingBillsTotal)} in bills
             </Typography>
             {safeToSpend < 0 && (
               <Typography variant="body2" sx={{ color: "warning.main", mt: 1.5, fontWeight: 600 }}>
@@ -150,57 +151,40 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* ACCOUNTS (shown before bills, the standard bank-app order) */}
+        {/* Section order is ADHD-first: the answer (safe to spend, above), then
+            what protects you (bills), then insight (where money went), then the
+            detail behind it (recent spending), then setup you rarely revisit
+            (accounts). */}
+
+        {/* BILLS: surfaced high so obligations are never out of sight. */}
         <DashboardSection
-          title="Accounts"
-          subline={accounts.length > 0 ? `${accounts.length} total` : "none connected"}
-          previewCount={1}
+          title="Bills"
+          subline={upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"}
+          previewCount={2}
           empty={
-            accounts.length === 0 ? (
-              <Typography color="text.secondary">
-                No bank connected yet. Connect one to track spending automatically.
-              </Typography>
+            bills.length === 0 ? (
+              <Typography color="text.secondary">No bills yet. Add one below.</Typography>
             ) : undefined
           }
-          footer={
-            <>
-              <ConnectBankButton />
-              {process.env.PLAID_ENV === "sandbox" && (
-                <form action={connectSandboxBank}>
-                  <Button type="submit" size="small" variant="text">
-                    Or load a sandbox test bank
-                  </Button>
-                </form>
-              )}
-              {accounts.length > 0 && (
-                <form action={disconnectAllBanks}>
-                  <SubmitButton
-                    size="small"
-                    variant="text"
-                    color="error"
-                    confirm="Disconnect all banks and delete imported transactions? Bills and anything you added by hand will stay."
-                  >
-                    Disconnect all banks
-                  </SubmitButton>
-                </form>
-              )}
-            </>
-          }
+          footer={<AddBillForm />}
         >
-          {accounts.map((a) => (
-            <AccountRow key={a.id} account={a} />
+          {bills.map((bill) => (
+            <BillItem key={bill.id} bill={bill} />
           ))}
         </DashboardSection>
 
-        {/* RECENT SPENDING */}
+        {/* SPENDING: one place for the money that went out in the last 30 days.
+            The lead summarises it (and links to the full breakdown); the list is
+            the detail. Both use the same 30-day window, so they never disagree. */}
         <DashboardSection
-          title="Recent spending"
-          subline={txns.length > 0 ? money(totalSpent) : "none yet"}
+          title="Spending"
+          subline="Last 30 days"
           headerAction={
             <form action={refreshTransactions}>
               <RefreshButton />
             </form>
           }
+          lead={txns.length > 0 ? <SpendingPreviewCard txns={txns} /> : undefined}
           previewCount={3}
           gap={0}
           empty={
@@ -239,20 +223,45 @@ export default async function DashboardPage() {
           ))}
         </DashboardSection>
 
-        {/* BILLS */}
+        {/* ACCOUNTS: setup and balances you rarely need to flip through, so last. */}
         <DashboardSection
-          title="Bills"
-          subline={upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"}
-          previewCount={2}
+          title="Accounts"
+          subline={accounts.length > 0 ? `${accounts.length} total` : "none connected"}
+          previewCount={1}
           empty={
-            bills.length === 0 ? (
-              <Typography color="text.secondary">No bills yet. Add one below.</Typography>
+            accounts.length === 0 ? (
+              <Typography color="text.secondary">
+                No bank connected yet. Connect one to track spending automatically.
+              </Typography>
             ) : undefined
           }
-          footer={<AddBillForm />}
+          footer={
+            <>
+              <ConnectBankButton />
+              {process.env.PLAID_ENV === "sandbox" && (
+                <form action={connectSandboxBank}>
+                  <Button type="submit" size="small" variant="text">
+                    Or load a sandbox test bank
+                  </Button>
+                </form>
+              )}
+              {accounts.length > 0 && (
+                <form action={disconnectAllBanks}>
+                  <SubmitButton
+                    size="small"
+                    variant="text"
+                    color="error"
+                    confirm="Disconnect all banks and delete imported transactions? Bills and anything you added by hand will stay."
+                  >
+                    Disconnect all banks
+                  </SubmitButton>
+                </form>
+              )}
+            </>
+          }
         >
-          {bills.map((bill) => (
-            <BillItem key={bill.id} bill={bill} />
+          {accounts.map((a) => (
+            <AccountRow key={a.id} account={a} />
           ))}
         </DashboardSection>
       </Box>

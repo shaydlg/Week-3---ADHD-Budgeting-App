@@ -18,6 +18,7 @@ export default function DashboardSection({
   title,
   subline,
   headerAction,
+  lead,
   previewCount,
   gap = 1,
   empty,
@@ -27,6 +28,7 @@ export default function DashboardSection({
   title: string;
   subline?: string;
   headerAction?: ReactNode; // sits next to the title (e.g. a refresh icon)
+  lead?: ReactNode; // a summary element shown above the list (e.g. a preview)
   previewCount: number;
   gap?: number;
   empty?: ReactNode; // shown instead of the list when there is nothing
@@ -69,6 +71,8 @@ export default function DashboardSection({
           {subline}
         </Typography>
       )}
+
+      {lead}
 
       <Box sx={{ mt: 1.75 }}>
         {empty ? (
