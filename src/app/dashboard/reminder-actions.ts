@@ -112,13 +112,33 @@ export async function markBillPaidAndRollForward(formData: FormData) {
   if (bill) {
     const rolled = rollForwardBill({ due_date: bill.due_date, recurrence: bill.recurrence });
     if (rolled) {
-      await supabase.from("bills").insert({
-        user_id: user.id,
-        name: bill.name,
-        amount: bill.amount,
-        due_date: rolled.due_date,
-        recurrence: bill.recurrence,
-      });
+      // Idempotency guard: never insert a next occurrence that already exists.
+      // A recurring bill marked paid twice (a double tap), or one whose next
+      // occurrence was already created, must not spawn a duplicate. We match the
+      // same conservative shape as an undo would remove (isRollForwardOf): same
+      // name, amount, recurrence, landing on the exact next due date, still
+      // unpaid. If one is already there, the insert is skipped.
+      const { data: existing } = await supabase
+        .from("bills")
+        .select("name, amount, due_date, recurrence, status")
+        .eq("user_id", user.id)
+        .eq("name", bill.name)
+        .eq("due_date", rolled.due_date)
+        .neq("id", id);
+
+      const alreadyThere = (existing ?? []).some((candidate) =>
+        isRollForwardOf(bill, candidate)
+      );
+
+      if (!alreadyThere) {
+        await supabase.from("bills").insert({
+          user_id: user.id,
+          name: bill.name,
+          amount: bill.amount,
+          due_date: rolled.due_date,
+          recurrence: bill.recurrence,
+        });
+      }
     }
   }
 
