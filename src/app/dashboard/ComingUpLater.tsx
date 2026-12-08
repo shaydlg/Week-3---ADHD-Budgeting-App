@@ -54,7 +54,11 @@ export default function ComingUpLater({ bills, todayISO }: { bills: Bill[]; toda
       >
         <Box component="span" sx={{ display: "inline-flex", alignItems: "baseline", gap: 1, minWidth: 0 }}>
           <span>Coming up later</span>
-          <Typography component="span" variant="body2" sx={{ color: "text.secondary", fontWeight: 400 }}>
+          <Typography
+            component="span"
+            variant="body2"
+            sx={{ color: "text.secondary", fontWeight: 400, fontSize: "0.8125rem" }}
+          >
             {count}
           </Typography>
         </Box>
