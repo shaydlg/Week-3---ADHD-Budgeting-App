@@ -6,6 +6,7 @@ import { editBill, deleteBill } from "./actions";
 // Mark-paid lives in reminder-actions so a recurring bill rolls forward to its
 // next due date when paid (T27). The security-owned actions.ts is left untouched.
 import { markBillPaidAndRollForward, undoBillPaid } from "./reminder-actions";
+import { cycleMonthLabel } from "@/lib/reminders";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Box from "@mui/material/Box";
@@ -44,12 +45,18 @@ function money(n: number) {
   return `$${n.toFixed(2)}`;
 }
 
-export default function BillItem({ bill }: { bill: Bill }) {
+export default function BillItem({ bill, todayISO }: { bill: Bill; todayISO: string }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const [recurrence, setRecurrence] = useState(bill.recurrence);
   const isPaid = bill.status === "paid";
+  const isRecurring = bill.recurrence !== "none";
+  // The satisfying "crossed off this month" moment for a recurring bill: name the
+  // cycle the user just cleared, e.g. "Paid for December". A one-off bill has no
+  // monthly cycle, so it keeps the plain "paid" tag. The check icon carries the
+  // tick; the words carry the meaning, so nothing rests on color alone (WCAG 1.4.1).
+  const paidLabel = isPaid && isRecurring ? `Paid for ${cycleMonthLabel(bill.due_date, todayISO)}` : "paid";
 
   async function handleSave(formData: FormData) {
     await editBill(formData);
@@ -130,9 +137,19 @@ export default function BillItem({ bill }: { bill: Bill }) {
       >
         <Box sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <Typography sx={{ fontWeight: 600 }}>{bill.name}</Typography>
+            <Typography
+              sx={{
+                fontWeight: 600,
+                // A gentle "crossed off" cue when paid, like ticking a recurring
+                // task off a list. Kept soft (not a harsh strike) so it still
+                // reads easily; the paid tag beside it states the meaning in words.
+                ...(isPaid && { textDecoration: "line-through", color: "text.secondary" }),
+              }}
+            >
+              {bill.name}
+            </Typography>
             {isPaid ? (
-              <Chip label="paid" size="small" color="success" icon={<CheckCircleIcon />} sx={{ fontWeight: 500 }} />
+              <Chip label={paidLabel} size="small" color="success" icon={<CheckCircleIcon />} sx={{ fontWeight: 500 }} />
             ) : (
               <Chip label="pending" size="small" variant="outlined" sx={outlineChipSx} />
             )}

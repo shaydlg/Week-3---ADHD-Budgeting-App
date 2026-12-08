@@ -7,6 +7,9 @@ import {
   nextDueDate,
   rollForwardBill,
   isRollForwardOf,
+  billTiming,
+  bucketBillsByTiming,
+  cycleMonthLabel,
   reminderFor,
   selectReminders,
   dismissalKey,
@@ -135,6 +138,69 @@ describe("isRollForwardOf (undo mark-paid, T26)", () => {
     expect(isRollForwardOf(original, { ...original, due_date: "2027-01-01", amount: 999, status: "upcoming" })).toBe(false);
     expect(isRollForwardOf(original, { ...original, due_date: "2027-01-01", name: "Car", status: "upcoming" })).toBe(false);
     expect(isRollForwardOf(original, { ...original, due_date: "2027-02-01", status: "upcoming" })).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("billTiming / bucketBillsByTiming (coming up later, T28)", () => {
+  const today = "2026-12-08"; // a day in December 2026
+
+  it("keeps a bill due this month in the main list", () => {
+    expect(billTiming("2026-12-25", today)).toBe("now");
+  });
+
+  it("keeps an overdue bill (an earlier month) in the main list", () => {
+    expect(billTiming("2026-11-30", today)).toBe("now");
+  });
+
+  it("treats a bill due later this same month as now, not later", () => {
+    // Same calendar month, even if it is weeks away, still counts as now.
+    expect(billTiming("2026-12-31", today)).toBe("now");
+  });
+
+  it("holds a bill due next month until that month starts", () => {
+    expect(billTiming("2027-01-01", today)).toBe("later");
+  });
+
+  it("counts January of next year as later than December (not a smaller month)", () => {
+    // Guards against comparing month numbers alone (1 < 12 would be wrong).
+    expect(billTiming("2027-01-05", today)).toBe("later");
+  });
+
+  it("falls back to 'now' for a malformed date, so a bill is never hidden", () => {
+    expect(billTiming("not-a-date", today)).toBe("now");
+  });
+
+  it("splits a list into now and later, keeping each bill's order", () => {
+    const bills = [
+      bill({ id: "thisMonth", due_date: "2026-12-20" }),
+      bill({ id: "overdue", due_date: "2026-11-15" }),
+      bill({ id: "nextMonth", due_date: "2027-01-10" }),
+      bill({ id: "farOut", due_date: "2027-03-01" }),
+    ];
+    const { now, later } = bucketBillsByTiming(bills, today);
+    expect(now.map((b) => b.id)).toEqual(["thisMonth", "overdue"]);
+    expect(later.map((b) => b.id)).toEqual(["nextMonth", "farOut"]);
+  });
+
+  it("returns empty buckets for an empty list", () => {
+    expect(bucketBillsByTiming([], today)).toEqual({ now: [], later: [] });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("cycleMonthLabel (the 'Paid ✓ for [Month]' confirmation)", () => {
+  it("names the due date's month", () => {
+    expect(cycleMonthLabel("2026-12-10", "2026-12-08")).toBe("December");
+  });
+
+  it("adds the year once the cycle is in a different year than today", () => {
+    expect(cycleMonthLabel("2027-01-10", "2026-12-08")).toBe("January 2027");
+  });
+
+  it("names the month in UTC, so a late-in-the-month day does not slip", () => {
+    // Nov 30 must read as November, not slip to December under a timezone.
+    expect(cycleMonthLabel("2026-11-30", "2026-12-08")).toBe("November");
   });
 });
 
