@@ -3,7 +3,16 @@
 // The optional "add a transaction by hand" form (T20). One screen, three
 // fields, gentle prompts.
 //
+// It is a quiet, collapsed-by-default disclosure: the form is for the rare cash
+// or missed-charge moment, not the daily look at spending, so it stays folded
+// to one calm line ("Add a transaction by hand") until the user opens it. This
+// keeps the spending screen to one decision at a time and matches the "quiet
+// until needed" pattern used by "Coming up later" on the dashboard.
+//
 // Accessibility (WCAG 2.2 AA / COGA):
+// - The toggle is a real <button> that carries its own heading (an <h2>), so
+//   it shows up in screen-reader heading navigation and announces its state
+//   through aria-expanded. aria-controls links it to the panel it reveals.
 // - Every field has a visible, linked <label> (via MUI TextField).
 // - A missing or odd field shows a calm prompt IN WORDS (helperText), so the
 //   message never rides on red color alone (1.4.1).
@@ -15,7 +24,7 @@
 // subcomponent is keyed by the server's success counter, so it remounts (and
 // clears) only after a save really lands, never on a validation miss.
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { addManualTransaction } from "./spending/manual-actions";
 import {
   INITIAL_ADD_TXN_STATE,
@@ -27,6 +36,9 @@ import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
 import Button from "@mui/material/Button";
+import Collapse from "@mui/material/Collapse";
+import Divider from "@mui/material/Divider";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 
 function todayISO(): string {
   const d = new Date();
@@ -122,23 +134,65 @@ export default function AddTransactionForm() {
     addManualTransaction,
     INITIAL_ADD_TXN_STATE
   );
+  const [open, setOpen] = useState(false);
 
   return (
     <Box component="section" aria-labelledby="add-txn-heading">
-      <Typography id="add-txn-heading" variant="h6" component="h2" sx={{ fontWeight: 600 }}>
-        Add a transaction by hand
-      </Typography>
-      <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5, mb: 2 }}>
-        For cash or anything your bank missed. Optional, and it shows up in your
-        spending right away.
+      {/* The whole disclosure is headed by one quiet toggle. The <button> lives
+          inside an <h2> so it is both a heading (for screen-reader navigation)
+          and the control that opens the form. */}
+      <Typography
+        id="add-txn-heading"
+        variant="h6"
+        component="h2"
+        sx={{ fontWeight: 600, m: 0 }}
+      >
+        <Button
+          variant="text"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls="add-txn-panel"
+          fullWidth
+          endIcon={
+            <ExpandMoreIcon
+              sx={{
+                transition: "transform .2s ease",
+                transform: open ? "rotate(180deg)" : "none",
+              }}
+            />
+          }
+          sx={{
+            color: "text.primary",
+            justifyContent: "space-between",
+            textTransform: "none",
+            fontWeight: 600,
+            fontSize: "inherit",
+            lineHeight: "inherit",
+            px: 1,
+          }}
+        >
+          Add a transaction by hand
+        </Button>
       </Typography>
 
-      <Fields
-        key={state.successCount}
-        state={state}
-        formAction={formAction}
-        isPending={isPending}
-      />
+      <Collapse in={open} unmountOnExit>
+        <Box id="add-txn-panel">
+          <Divider sx={{ mt: 0.5, mb: 2 }} />
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2, px: 1 }}>
+            For cash or anything your bank missed. Optional, and it shows up in
+            your spending right away.
+          </Typography>
+
+          <Box sx={{ px: 1 }}>
+            <Fields
+              key={state.successCount}
+              state={state}
+              formAction={formAction}
+              isPending={isPending}
+            />
+          </Box>
+        </Box>
+      </Collapse>
     </Box>
   );
 }
