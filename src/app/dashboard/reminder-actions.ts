@@ -10,7 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { clampSettings, rollForwardBill } from "@/lib/reminders";
+import { clampSettings, rollForwardBill, isRollForwardOf, nextDueDate } from "@/lib/reminders";
 
 // A plain YYYY-MM-DD date, so a bad "due_date" value never reaches the database
 // (A03 Injection / bad-input hardening, same spirit as bill-validation.ts).
@@ -119,6 +119,60 @@ export async function markBillPaidAndRollForward(formData: FormData) {
         due_date: rolled.due_date,
         recurrence: bill.recurrence,
       });
+    }
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/**
+ * Undo a mark-paid (T26): put the bill back to "upcoming" so a mistaken tap is
+ * easy to recover from, with no time pressure (COGA: forgive errors).
+ *
+ * For a recurring bill, marking it paid also created its next occurrence
+ * (markBillPaidAndRollForward). Undo removes that auto-created occurrence too, so
+ * the dashboard returns exactly to its pre-paid state instead of leaving a
+ * duplicate. The match is conservative (isRollForwardOf): a next occurrence the
+ * user has since paid or edited is left alone.
+ */
+export async function undoBillPaid(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  const { data: original } = await supabase
+    .from("bills")
+    .select("name, amount, due_date, recurrence")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!original) return;
+
+  // Put the bill back to upcoming.
+  await supabase.from("bills").update({ status: "upcoming" }).eq("id", id).eq("user_id", user.id);
+
+  // Remove the next occurrence that marking paid created, if it is still there
+  // untouched. Narrow by name + exact next due date in the query, then confirm
+  // with isRollForwardOf, and remove only the most recent match.
+  const next = nextDueDate(original.due_date, original.recurrence);
+  if (next) {
+    const { data: candidates } = await supabase
+      .from("bills")
+      .select("id, name, amount, due_date, recurrence, status, created_at")
+      .eq("user_id", user.id)
+      .eq("name", original.name)
+      .eq("due_date", next)
+      .neq("id", id)
+      .order("created_at", { ascending: false });
+
+    const match = (candidates ?? []).find((c) => isRollForwardOf(original, c));
+    if (match) {
+      await supabase.from("bills").delete().eq("id", match.id).eq("user_id", user.id);
     }
   }
 

@@ -6,6 +6,7 @@ import {
   daysUntil,
   nextDueDate,
   rollForwardBill,
+  isRollForwardOf,
   reminderFor,
   selectReminders,
   dismissalKey,
@@ -106,6 +107,34 @@ describe("nextDueDate / rollForwardBill (T27)", () => {
       due_date: "2027-01-10",
       status: "upcoming",
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("isRollForwardOf (undo mark-paid, T26)", () => {
+  const original = { name: "Rent", amount: 1200, due_date: "2026-12-01", recurrence: "monthly" };
+
+  it("matches the auto-created next occurrence", () => {
+    const next = { ...original, due_date: "2027-01-01", status: "upcoming" };
+    expect(isRollForwardOf(original, next)).toBe(true);
+  });
+
+  it("does not match a one-off bill (nothing was rolled forward)", () => {
+    const oneOff = { ...original, recurrence: "none" };
+    expect(isRollForwardOf(oneOff, { ...oneOff, due_date: "2027-01-01", status: "upcoming" })).toBe(
+      false
+    );
+  });
+
+  it("does not match a bill the user has since paid", () => {
+    const next = { ...original, due_date: "2027-01-01", status: "paid" };
+    expect(isRollForwardOf(original, next)).toBe(false);
+  });
+
+  it("does not match on a different amount, name, or due date", () => {
+    expect(isRollForwardOf(original, { ...original, due_date: "2027-01-01", amount: 999, status: "upcoming" })).toBe(false);
+    expect(isRollForwardOf(original, { ...original, due_date: "2027-01-01", name: "Car", status: "upcoming" })).toBe(false);
+    expect(isRollForwardOf(original, { ...original, due_date: "2027-02-01", status: "upcoming" })).toBe(false);
   });
 });
 

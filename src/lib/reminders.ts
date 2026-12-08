@@ -138,6 +138,31 @@ export function rollForwardBill(bill: {
   return { due_date: next, status: "upcoming" };
 }
 
+type BillCore = { name: string; amount: number; due_date: string; recurrence: string };
+
+/**
+ * Is `candidate` the occurrence that marking `original` paid would have created
+ * (T27 roll-forward)? Used to UNDO a mark-paid (T26): when a recurring bill's
+ * "paid" is reversed, the auto-created next occurrence must be removed too, or it
+ * would linger as a duplicate. We match conservatively — same name, amount, and
+ * recurrence, landing on exactly the next due date, and still unpaid — so a bill
+ * the user has since paid or edited is never deleted by an undo.
+ */
+export function isRollForwardOf(
+  original: BillCore,
+  candidate: BillCore & { status: string }
+): boolean {
+  const next = nextDueDate(original.due_date, original.recurrence);
+  if (!next) return false; // original doesn't recur, so nothing was rolled forward
+  return (
+    candidate.status !== "paid" &&
+    candidate.name === original.name &&
+    Number(candidate.amount) === Number(original.amount) &&
+    candidate.recurrence === original.recurrence &&
+    candidate.due_date === next
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Which reminders to show right now (T24).
 // ---------------------------------------------------------------------------

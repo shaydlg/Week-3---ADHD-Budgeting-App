@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { editBill, deleteBill } from "./actions";
 // Mark-paid lives in reminder-actions so a recurring bill rolls forward to its
 // next due date when paid (T27). The security-owned actions.ts is left untouched.
-import { markBillPaidAndRollForward } from "./reminder-actions";
+import { markBillPaidAndRollForward, undoBillPaid } from "./reminder-actions";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Box from "@mui/material/Box";
@@ -159,6 +159,22 @@ export default function BillItem({ bill }: { bill: Bill }) {
               >
                 Mark paid
               </Button>
+            </Box>
+          )}
+          {isPaid && (
+            // Undo a mistaken "mark paid" (T26). No time pressure: it stays here
+            // for as long as the bill is paid, so a slip is always recoverable.
+            <Box component="form" action={undoBillPaid}>
+              <input type="hidden" name="id" value={bill.id} />
+              <SubmitButton
+                variant="text"
+                size="small"
+                pendingLabel="Undoing..."
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Undo marking ${bill.name} paid`}
+              >
+                Undo
+              </SubmitButton>
             </Box>
           )}
           <IconButton
