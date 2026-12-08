@@ -3,8 +3,10 @@
 --
 -- Adds two NEW tables. It does not touch any existing table, so it is safe to
 -- apply alongside other work. Apply it in the Supabase SQL Editor (this repo has
--- no Supabase CLI; see CLAUDE.md). Everything uses "if not exists" so re-running
--- it is harmless.
+-- no Supabase CLI; see CLAUDE.md). Tables and index use "if not exists", and each
+-- policy is dropped-if-exists before being recreated, so re-running is harmless.
+-- (CREATE POLICY has no "if not exists", so that drop is what makes it idempotent.
+-- Supabase warns about the DROP; it only refreshes the policy, no data is touched.)
 --
 -- Security (A01 Broken Access Control): both tables turn ON Row Level Security
 -- and allow a user to touch only their own rows (auth.uid() = user_id), exactly
@@ -38,9 +40,12 @@ create index if not exists reminder_dismissals_user_idx
 alter table public.reminder_settings enable row level security;
 alter table public.reminder_dismissals enable row level security;
 
--- Each user can read and write ONLY their own rows.
+-- Each user can read and write ONLY their own rows. Drop-then-create so the whole
+-- script is safe to re-run (CREATE POLICY on its own is not idempotent).
+drop policy if exists "Own reminder settings" on public.reminder_settings;
 create policy "Own reminder settings" on public.reminder_settings
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "Own reminder dismissals" on public.reminder_dismissals;
 create policy "Own reminder dismissals" on public.reminder_dismissals
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
