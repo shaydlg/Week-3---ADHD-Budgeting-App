@@ -13,9 +13,10 @@ import {
 } from "./plaid-actions";
 import AddBillForm from "./AddBillForm";
 import BillItem from "./BillItem";
+import ComingUpLater from "./ComingUpLater";
 import ReminderBanner from "./ReminderBanner";
 import ReminderSettings from "./ReminderSettings";
-import { selectReminders } from "@/lib/reminders";
+import { selectReminders, bucketBillsByTiming } from "@/lib/reminders";
 import { getReminderState } from "@/lib/reminder-data";
 import AccountRow from "./AccountRow";
 import DashboardSection from "./DashboardSection";
@@ -101,7 +102,6 @@ export default async function DashboardPage() {
     .sort((a, b) => Number(a.status === "paid") - Number(b.status === "paid"));
   // Budget math now lives in src/lib/budget.ts so it can be unit-tested.
   const spendable = calcSpendable(accounts);
-  const upcomingBills = calcUpcomingBills(bills);
   const upcomingBillsTotal = calcUpcomingBillsTotal(bills);
   const safeToSpend = calcSafeToSpend(accounts, bills);
 
@@ -111,6 +111,14 @@ export default async function DashboardPage() {
   const todayISO = new Date().toISOString().slice(0, 10);
   const { settings: reminderSettings, dismissedKeys } = await getReminderState(user.id);
   const reminders = selectReminders(bills, reminderSettings, todayISO, dismissedKeys);
+
+  // "Coming up later" (ADR-0018): a bill due in a later calendar month waits in a
+  // collapsed section until the 1st of its month, so paying a recurring bill this
+  // month does not immediately surface next month's copy as fresh future worry.
+  // Bills due this month or overdue stay in the main list. Logic is pure + tested
+  // in src/lib/reminders.ts.
+  const { now: billsNow, later: billsLater } = bucketBillsByTiming(bills, todayISO);
+  const upcomingNow = calcUpcomingBills(billsNow);
 
   return (
     <Container maxWidth="sm">
@@ -171,25 +179,38 @@ export default async function DashboardPage() {
             nothing when there's nothing to nudge about. */}
         <ReminderBanner reminders={reminders} />
 
-        {/* BILLS: surfaced high so obligations are never out of sight. */}
+        {/* BILLS: surfaced high so obligations are never out of sight. Shows this
+            month and anything overdue; next month's bills wait in the collapsed
+            "Coming up later" disclosure at the foot of this card until their month
+            begins (ADR-0018), keeping the daily dashboard to what's needed now. */}
         <DashboardSection
           title="Bills"
-          subline={upcomingBills.length > 0 ? `${upcomingBills.length} upcoming` : "none upcoming"}
+          subline={upcomingNow.length > 0 ? `${upcomingNow.length} upcoming` : "none upcoming"}
           previewCount={2}
           empty={
-            bills.length === 0 ? (
-              <Typography color="text.secondary">No bills yet. Add one below.</Typography>
+            billsNow.length === 0 ? (
+              bills.length === 0 ? (
+                <Typography color="text.secondary">No bills yet. Add one below.</Typography>
+              ) : (
+                <Typography color="text.secondary">
+                  Nothing due this month. Your next bills are in &ldquo;Coming up later&rdquo; below.
+                </Typography>
+              )
             ) : undefined
           }
           footer={
             <>
               <AddBillForm />
               <ReminderSettings settings={reminderSettings} />
+              {/* Next month's bills (and beyond), held back so marking a recurring
+                  bill paid feels like crossing off THIS month. Fully collapsed;
+                  open it to pay early. Renders nothing when nothing is waiting. */}
+              <ComingUpLater bills={billsLater} todayISO={todayISO} />
             </>
           }
         >
-          {bills.map((bill) => (
-            <BillItem key={bill.id} bill={bill} />
+          {billsNow.map((bill) => (
+            <BillItem key={bill.id} bill={bill} todayISO={todayISO} />
           ))}
         </DashboardSection>
 

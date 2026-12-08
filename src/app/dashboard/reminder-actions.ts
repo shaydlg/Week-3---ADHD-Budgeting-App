@@ -10,7 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { clampSettings, rollForwardBill } from "@/lib/reminders";
+import { clampSettings, rollForwardBill, isRollForwardOf, nextDueDate } from "@/lib/reminders";
 
 // A plain YYYY-MM-DD date, so a bad "due_date" value never reaches the database
 // (A03 Injection / bad-input hardening, same spirit as bill-validation.ts).
@@ -112,13 +112,87 @@ export async function markBillPaidAndRollForward(formData: FormData) {
   if (bill) {
     const rolled = rollForwardBill({ due_date: bill.due_date, recurrence: bill.recurrence });
     if (rolled) {
-      await supabase.from("bills").insert({
-        user_id: user.id,
-        name: bill.name,
-        amount: bill.amount,
-        due_date: rolled.due_date,
-        recurrence: bill.recurrence,
-      });
+      // Idempotency guard: never insert a next occurrence that already exists.
+      // A recurring bill marked paid twice (a double tap), or one whose next
+      // occurrence was already created, must not spawn a duplicate. We match the
+      // same conservative shape as an undo would remove (isRollForwardOf): same
+      // name, amount, recurrence, landing on the exact next due date, still
+      // unpaid. If one is already there, the insert is skipped.
+      const { data: existing } = await supabase
+        .from("bills")
+        .select("name, amount, due_date, recurrence, status")
+        .eq("user_id", user.id)
+        .eq("name", bill.name)
+        .eq("due_date", rolled.due_date)
+        .neq("id", id);
+
+      const alreadyThere = (existing ?? []).some((candidate) =>
+        isRollForwardOf(bill, candidate)
+      );
+
+      if (!alreadyThere) {
+        await supabase.from("bills").insert({
+          user_id: user.id,
+          name: bill.name,
+          amount: bill.amount,
+          due_date: rolled.due_date,
+          recurrence: bill.recurrence,
+        });
+      }
+    }
+  }
+
+  revalidatePath("/dashboard");
+}
+
+/**
+ * Undo a mark-paid (T26): put the bill back to "upcoming" so a mistaken tap is
+ * easy to recover from, with no time pressure (COGA: forgive errors).
+ *
+ * For a recurring bill, marking it paid also created its next occurrence
+ * (markBillPaidAndRollForward). Undo removes that auto-created occurrence too, so
+ * the dashboard returns exactly to its pre-paid state instead of leaving a
+ * duplicate. The match is conservative (isRollForwardOf): a next occurrence the
+ * user has since paid or edited is left alone.
+ */
+export async function undoBillPaid(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  const { data: original } = await supabase
+    .from("bills")
+    .select("name, amount, due_date, recurrence")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!original) return;
+
+  // Put the bill back to upcoming.
+  await supabase.from("bills").update({ status: "upcoming" }).eq("id", id).eq("user_id", user.id);
+
+  // Remove the next occurrence that marking paid created, if it is still there
+  // untouched. Narrow by name + exact next due date in the query, then confirm
+  // with isRollForwardOf, and remove only the most recent match.
+  const next = nextDueDate(original.due_date, original.recurrence);
+  if (next) {
+    const { data: candidates } = await supabase
+      .from("bills")
+      .select("id, name, amount, due_date, recurrence, status, created_at")
+      .eq("user_id", user.id)
+      .eq("name", original.name)
+      .eq("due_date", next)
+      .neq("id", id)
+      .order("created_at", { ascending: false });
+
+    const match = (candidates ?? []).find((c) => isRollForwardOf(original, c));
+    if (match) {
+      await supabase.from("bills").delete().eq("id", match.id).eq("user_id", user.id);
     }
   }
 

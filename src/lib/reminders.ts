@@ -138,6 +138,103 @@ export function rollForwardBill(bill: {
   return { due_date: next, status: "upcoming" };
 }
 
+type BillCore = { name: string; amount: number; due_date: string; recurrence: string };
+
+/**
+ * Is `candidate` the occurrence that marking `original` paid would have created
+ * (T27 roll-forward)? Used to UNDO a mark-paid (T26): when a recurring bill's
+ * "paid" is reversed, the auto-created next occurrence must be removed too, or it
+ * would linger as a duplicate. We match conservatively — same name, amount, and
+ * recurrence, landing on exactly the next due date, and still unpaid — so a bill
+ * the user has since paid or edited is never deleted by an undo.
+ */
+export function isRollForwardOf(
+  original: BillCore,
+  candidate: BillCore & { status: string }
+): boolean {
+  const next = nextDueDate(original.due_date, original.recurrence);
+  if (!next) return false; // original doesn't recur, so nothing was rolled forward
+  return (
+    candidate.status !== "paid" &&
+    candidate.name === original.name &&
+    Number(candidate.amount) === Number(original.amount) &&
+    candidate.recurrence === original.recurrence &&
+    candidate.due_date === next
+  );
+}
+
+// ---------------------------------------------------------------------------
+// When a recurring bill surfaces: "now" vs "coming up later" (T28 refinement).
+// ---------------------------------------------------------------------------
+//
+// The problem this solves: marking a monthly bill paid rolls it forward to next
+// month (rollForwardBill above). If that next occurrence appeared in the main
+// "Bills" list right away, paying this month would instantly surface next month,
+// which reads as "did that even work?" and piles future-month worry onto someone
+// who just wanted the relief of crossing one thing off. See ADR-0018.
+//
+// The rule is deliberately about the CALENDAR MONTH, not a day count, so someone
+// can pay early the moment a paycheck lands at the start of the month:
+//   - due in a LATER calendar month than today  -> "later" (held in a collapsed
+//     "Coming up later" section until the 1st of its due month)
+//   - due in THIS calendar month, or overdue     -> "now" (stays in the main list)
+
+export type BillTiming = "now" | "later";
+
+// A single number for a year+month, so "later month" is one easy comparison.
+// 2026-12 and 2027-01 become 24323 and 24324, so Jan next year correctly counts
+// as later than Dec this year (not just a bigger month number).
+function monthIndex(iso: string): number {
+  const [y, m] = iso.split("-").map(Number);
+  return y * 12 + (m - 1);
+}
+
+/**
+ * Does this bill belong in the main list now, or wait in "Coming up later"?
+ * A bill due in a later calendar month than today waits; a bill due this month
+ * or already overdue stays in the main list. A malformed date falls back to
+ * "now" (NaN comparisons are false), so a bad value never hides a bill.
+ */
+export function billTiming(dueDate: string, todayISO: string): BillTiming {
+  return monthIndex(dueDate) > monthIndex(todayISO) ? "later" : "now";
+}
+
+/**
+ * Split a list of bills into the two buckets above, keeping each bill's original
+ * order. Generic over anything with a `due_date`, so the dashboard's richer bill
+ * objects (with id, name, status) fit without a reshape.
+ */
+export function bucketBillsByTiming<T extends { due_date: string }>(
+  bills: T[],
+  todayISO: string
+): { now: T[]; later: T[] } {
+  const now: T[] = [];
+  const later: T[] = [];
+  for (const bill of bills) {
+    if (billTiming(bill.due_date, todayISO) === "later") later.push(bill);
+    else now.push(bill);
+  }
+  return { now, later };
+}
+
+/**
+ * The month a given due date falls in, named for a human: "December",
+ * "January 2027" once it crosses into a different year than today. Used for the
+ * "Paid ✓ for [Month]" confirmation so the crossed-off moment names the cycle
+ * the user just cleared. Formatting is in UTC to match how due dates are stored,
+ * so the month never slips by a timezone.
+ */
+export function cycleMonthLabel(dueDate: string, todayISO: string): string {
+  const [dy, dm, dd] = dueDate.split("-").map(Number);
+  const when = new Date(Date.UTC(dy, dm - 1, dd));
+  const sameYear = dy === Number(todayISO.slice(0, 4));
+  return when.toLocaleDateString("en-US", {
+    month: "long",
+    year: sameYear ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Which reminders to show right now (T24).
 // ---------------------------------------------------------------------------
